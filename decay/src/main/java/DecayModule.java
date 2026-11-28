@@ -664,7 +664,10 @@ public final class DecayModule implements EcoModule, Listener {
         if (c != null && nowTicks() < repairCooldown.getOrDefault(c.id, 0L)) return;
         if (c != null) repairCooldown.put(c.id, nowTicks() + 12L);
         int repairedBlocks = repairWorst(c, b);
-        if (repairedBlocks == 0) s.damage = Math.max(0, s.damage - repairPerClay);
+        if (repairedBlocks == 0) {
+            int area = repairArea(c, b);
+            if (area == 0) s.damage = Math.max(0, s.damage - repairPerClay);
+        }
         if (hand.getAmount() > 1) hand.setAmount(hand.getAmount() - 1);
         else e.getPlayer().getInventory().setItemInMainHand(null);
         b.getWorld().spawnParticle(org.bukkit.Particle.TRIAL_SPAWNER_DETECTION,
@@ -680,6 +683,23 @@ public final class DecayModule implements EcoModule, Listener {
         plugin.getLogger().info("Decay repair at " + b.getX() + "," + b.getY() + "," + b.getZ()
                 + " damage=" + String.format("%.2f", s.damage));
         e.setCancelled(true);
+    }
+
+    /** After the visible crack is clean, the last clay touches the nearby blocks. */
+    private int repairArea(StructureTracker.Cluster c, Block clicked) {
+        if (c == null) return 0;
+        int touched = 0;
+        for (Long bk : c.blocks.keySet()) {
+            if (touched >= 8) break;
+            int[] p = HouseClassifier.unkey(bk);
+            Block target = clicked.getWorld().getBlockAt(p[0], p[1], p[2]);
+            if (target.getLocation().distanceSquared(clicked.getLocation()) > 9.0) continue;
+            Strain st = registered.get(key(clicked.getWorld().getName(), p[0], p[1], p[2]));
+            if (st == null || st.damage <= 0) continue;
+            st.damage = Math.max(0, st.damage - crackLevelDamage);
+            touched++;
+        }
+        return touched;
     }
 
     private boolean crackCleared(StructureTracker.Cluster c) {

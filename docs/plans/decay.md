@@ -25,6 +25,12 @@ Structure decay, hotspots, cracks, repair and integrations.
 8. Configurable redstone policy and the long-term ruin decay.
 9. Split `DecayModule` into registry, sweep, hotspots, repair, persistence and commands.
 
+## Status
+
+- Done earlier: profiles, hotspot persistence, worst-first clay repair.
+- Done now: area repair after the visible crack is cleared.
+- Pending: chunk debt, full crack-level model, TTL/repetition, CoreProtect, entities in ruin, redstone config, module split.
+
 ## Acceptance
 
 - A base in an unloaded chunk keeps decaying.
