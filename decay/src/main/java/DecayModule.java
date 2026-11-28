@@ -634,9 +634,26 @@ public final class DecayModule implements EcoModule, Listener {
             float progress = (float) Math.min(0.9, Math.max(0.1, s.damage));
             for (org.bukkit.entity.Player p : w.getPlayers()) {
                 if (p.getLocation().distanceSquared(b.getLocation()) > 4096) continue;
-                p.sendBlockDamage(b.getLocation(), progress);
+                p.sendBlockDamage(b.getLocation(), progress, 1_000_000 + s.x * 131 + s.y * 17 + s.z * 7);
                 sent++;
                 cracksSent++;
+            }
+        }
+        for (Hotspot h : hotspots.values()) {
+            if (!h.cracked()) continue;
+            World w = plugin.getServer().getWorld(h.world);
+            if (w == null || w.getPlayers().isEmpty()) continue;
+            int z = (h.minZ + h.maxZ) / 2;
+            for (CrackNetwork.Cell cell : h.network) {
+                Block b = w.getBlockAt(h.minX + cell.x(), h.minY + cell.y(), z);
+                if (b.getType() == Material.AIR) continue;
+                float progress = (float) Math.min(0.9, cell.level() / 10.0);
+                for (org.bukkit.entity.Player p : w.getPlayers()) {
+                    if (p.getLocation().distanceSquared(b.getLocation()) > 4096) continue;
+                    p.sendBlockDamage(b.getLocation(), progress,
+                            2_000_000 + h.clusterId * 71 + cell.x() * 13 + cell.y());
+                    cracksSent++;
+                }
             }
         }
     }
