@@ -28,8 +28,8 @@ Structure decay, hotspots, cracks, repair and integrations.
 ## Status
 
 - Done earlier: profiles, hotspot persistence, worst-first clay repair.
-- Done now: area repair after the visible crack is cleared.
-- Pending: chunk debt, full crack-level model, TTL/repetition, CoreProtect, entities in ruin, redstone config, module split.
+- Done now: elapsed-tick damage settlement and a bounded chunk queue that loads, settles and unloads chunks with tracked blocks; pure damage math test.
+- Designed and pending: full crack-level model, CoreProtect adapter (`#decay` + resync), TTL/repetition, entities in ruin, redstone config, module split.
 
 ## Acceptance
 
