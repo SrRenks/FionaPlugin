@@ -32,6 +32,9 @@ public final class Crop implements Listener {
     private final Map<Long, String> planted = new HashMap<>();
     private long attempts = 0, allowed = 0, harvests = 0, bonusUnits = 0;
     private boolean enabled;
+    private int dryLimit = 3;
+    private long droughts;
+    private final Map<Long, Integer> dry = new HashMap<>();
     private double baseChance = 0.20;
 
     public Crop(JavaPlugin plugin, BiomeService core) {
@@ -39,6 +42,7 @@ public final class Crop implements Listener {
         this.core = core;
         this.enabled = plugin.getConfig().getBoolean("crop.enabled", false);
         this.baseChance = plugin.getConfig().getDouble("crop.base-chance", 0.20);
+        this.dryLimit = plugin.getConfig().getInt("crop.dry-limit", 3);
     }
 
     public boolean enabled() { return enabled; }
@@ -64,6 +68,11 @@ public final class Crop implements Listener {
         if (n.contains("swamp")) return 0.7;
         if (n.contains("savanna")) return 0.7;
         return 0.6;
+    }
+
+    private boolean soilDry(Block crop) {
+        Block below = crop.getRelative(0, -1, 0);
+        return below.getBlockData() instanceof Farmland f && f.getMoisture() == 0;
     }
 
     private double soilApt(Block crop) {
@@ -95,6 +104,20 @@ public final class Crop implements Listener {
         double apt = apt(b);
         double permit = baseChance * (0.4 + 0.6 * apt) * soilApt(b);
         attempts++;
+        if (soilDry(b)) {
+            long cell = cell(b);
+            int n = dry.merge(cell, 1, Integer::sum);
+            if (n >= dryLimit) {
+                b.setType(org.bukkit.Material.AIR, false);
+                droughts++;
+                dry.remove(cell);
+                plugin.getLogger().info("Crop drought at " + b.getX() + "," + b.getY() + "," + b.getZ());
+                e.setCancelled(true);
+                return;
+            }
+        } else {
+            dry.remove(cell(b));
+        }
         if (rng.nextDouble() > permit) { e.setCancelled(true); return; }
         allowed++;
     }
@@ -150,8 +173,8 @@ public final class Crop implements Listener {
     }
 
     public String stats() {
-        return String.format("attempts=%d allowed=%d (%.0f%%) harvests=%d bonus=%d bonemeal=%d/%d",
+        return String.format("attempts=%d allowed=%d (%.0f%%) harvests=%d bonus=%d bonemeal=%d/%d droughts=%d",
                 attempts, allowed, allowed * 100.0 / Math.max(1, attempts), harvests, bonusUnits,
-                bonemealBlocked, bonemealAttempts);
+                bonemealBlocked, bonemealAttempts, droughts);
     }
 }
