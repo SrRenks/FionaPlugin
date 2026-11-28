@@ -59,6 +59,7 @@ public final class DecayModule implements EcoModule, Listener {
     private BukkitTask hotspotTask;
     private final java.util.Map<Integer, Hotspot> hotspots = new java.util.HashMap<>();
     private final java.util.Set<Long> seenSignals = new java.util.HashSet<>();
+    private final java.util.Set<String> dirtyClusters = new java.util.HashSet<>();
     private final Map<String, Integer> crackStage = new java.util.HashMap<>();
     private boolean listening;
     private boolean enabled;
@@ -131,6 +132,7 @@ public final class DecayModule implements EcoModule, Listener {
         crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::renderCracks, 20L, 20L);
         hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::advanceHotspots, 80L, 80L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> clockTicks += 20L, 20L, 20L);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, this::flushDirty, 100L, 100L);
         loadState();
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
             if (System.currentTimeMillis() - lastSave > 60_000) saveState();
@@ -253,6 +255,53 @@ public final class DecayModule implements EcoModule, Listener {
      * Uma varredura = um hit. Itera sobre snapshot das chaves porque
      * breakNaturally() fires events that may touch the registry.
      */
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonExtend(org.bukkit.event.block.BlockPistonExtendEvent e) {
+        moveAll(e.getBlocks(), e.getDirection());
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPistonRetract(org.bukkit.event.block.BlockPistonRetractEvent e) {
+        if (e.isSticky()) moveAll(e.getBlocks(), e.getDirection().getOppositeFace());
+    }
+
+    /** Carries the damage debt when a piston moves a tracked block. */
+    private void moveAll(java.util.List<Block> blocks, org.bukkit.block.BlockFace dir) {
+        for (Block b : blocks) {
+            String oldKey = key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
+            Strain s = registered.remove(oldKey);
+            structures.remove(b.getX(), b.getY(), b.getZ());
+            dropSignal(b.getX(), b.getY(), b.getZ());
+            Block to = b.getRelative(dir);
+            if (s == null) continue;
+            Strain moved = new Strain(to.getWorld().getName(), to.getX(), to.getY(), to.getZ(), s.material, s.kind);
+            moved.damage = s.damage;
+            registered.put(key(to.getWorld().getName(), to.getX(), to.getY(), to.getZ()), moved);
+            StructureTracker.Cluster c = structures.add(to.getX(), to.getY(), to.getZ());
+            dirtyClusters.add(to.getWorld().getName() + ":" + c.id);
+        }
+    }
+
+    private void dropSignal(int x, int y, int z) {
+        for (Hotspot h : hotspots.values()) h.lostWithoutPlayer(x, y, z);
+    }
+
+    /** Reclassifies at most four piston-touched clusters per pass. */
+    private void flushDirty() {
+        int done = 0;
+        for (String id : new java.util.ArrayList<>(dirtyClusters)) {
+            if (done++ >= 4) break;
+            dirtyClusters.remove(id);
+            String[] p = id.split(":");
+            World w = plugin.getServer().getWorld(p[0]);
+            StructureTracker.Cluster c = null;
+            for (StructureTracker.Cluster cand : structures.clusters().values()) {
+                if (String.valueOf(cand.id).equals(p[1])) { c = cand; break; }
+            }
+            if (w != null && c != null && houseDetection) classify(c, w);
+        }
+    }
+
     /** Reclassifies the cluster after a placement, bounded by volume. */
     private void maybeClassify(Block b) {
         if (!houseDetection) return;
