@@ -75,6 +75,8 @@ public final class DecayModule implements EcoModule, Listener {
     private double repairPerClay = 0.25;
     private long maxHouseVolume = 32768L;
     private long repaired;
+    private long particles;
+    private boolean particlesEnabled = true;
     private final java.util.Random rng = new java.util.Random();
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
@@ -113,6 +115,7 @@ public final class DecayModule implements EcoModule, Listener {
         decorativeMode = cfg.getString("decay.decorative", "normal");
         decorativeProtection = cfg.getDouble("decay.decorative-protection", 0.15);
         junkMultiplier = cfg.getDouble("decay.junk-multiplier", 2.0);
+        particlesEnabled = cfg.getBoolean("decay.particles", true);
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
@@ -384,6 +387,10 @@ public final class DecayModule implements EcoModule, Listener {
                     plugin.getLogger().info("Decay signal lost without a player at " + p[0] + "," + p[1] + "," + p[2]);
                 }
             }
+            if (particlesEnabled) {
+                StructureTracker.Cluster hc = structures.clusters().get(h.clusterId);
+                particles += HotspotParticles.pulse(world, h, hc != null && hc.ruin, rng);
+            }
             if (h.standing() >= h.needed) {
                 h.markCracked();
                 plugin.getLogger().info("Decay crack starts " + h.stats());
@@ -591,7 +598,7 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
     public String stats() {
-        return String.format(Locale.ROOT, "registered=%d broken=%d cracks=%d cosmetic=%d repaired=%d", registered.size(), broken, cracksSent, cosmeticWear, repaired);
+        return String.format(Locale.ROOT, "registered=%d broken=%d cracks=%d cosmetic=%d repaired=%d particles=%d", registered.size(), broken, cracksSent, cosmeticWear, repaired, particles);
     }
 
     /** 0 wood, 1 metal, 2 organic; -1 = does not decay. */
