@@ -59,6 +59,8 @@ public final class DecayModule implements EcoModule, Listener {
     private BukkitTask hotspotTask;
     private final java.util.Map<Integer, Hotspot> hotspots = new java.util.HashMap<>();
     private final java.util.Set<Long> seenSignals = new java.util.HashSet<>();
+    private final Map<Long, Long> signalSince = new java.util.HashMap<>();
+    private long signalTtlTicks = 6000L;
     private final java.util.Set<String> dirtyClusters = new java.util.HashSet<>();
     private final Map<String, Integer> crackStage = new java.util.HashMap<>();
     private boolean listening;
@@ -126,6 +128,7 @@ public final class DecayModule implements EcoModule, Listener {
         decorativeProtection = cfg.getDouble("decay.decorative-protection", 0.15);
         junkMultiplier = cfg.getDouble("decay.junk-multiplier", 2.0);
         particlesEnabled = cfg.getBoolean("decay.particles", true);
+        signalTtlTicks = Math.max(0L, cfg.getLong("decay.signal-ttl-seconds", 300L) * 20L);
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
         chunkBudget = Math.max(0, cfg.getInt("decay.chunks-per-sweep", 4));
@@ -249,6 +252,7 @@ public final class DecayModule implements EcoModule, Listener {
         Block b = e.getBlock();
         for (Hotspot h : hotspots.values()) {
             if (h.removeByPlayer(b.getX(), b.getY(), b.getZ())) {
+                signalSince.remove(Hotspot.key(b.getX(), b.getY(), b.getZ()));
                 if (e.getPlayer() != null)
                     e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text(
                             "Sinal removido " + h.standing() + "/" + h.needed));
@@ -539,7 +543,16 @@ public final class DecayModule implements EcoModule, Listener {
                 Block b = world.getBlockAt(p[0], p[1], p[2]);
                 if (b.getType() != Material.VINE && b.getType() != Material.COBWEB) {
                     h.lostWithoutPlayer(p[0], p[1], p[2]);
+                    signalSince.remove(k);
                     plugin.getLogger().info("Decay signal lost without a player at " + p[0] + "," + p[1] + "," + p[2]);
+                } else if (signalTtlTicks > 0) {
+                    long since = signalSince.computeIfAbsent(k, x -> nowTicks());
+                    if (nowTicks() - since > signalTtlTicks) {
+                        b.setType(Material.AIR, false);
+                        h.lostWithoutPlayer(p[0], p[1], p[2]);
+                        signalSince.remove(k);
+                        plugin.getLogger().info("Decay signal expired at " + p[0] + "," + p[1] + "," + p[2]);
+                    }
                 }
             }
             if (!h.cracked() && h.standing() == 0 && h.dormantUntil() > 0) {
@@ -563,6 +576,7 @@ public final class DecayModule implements EcoModule, Listener {
                 for (Long k : h.signals().keySet()) {
                     if (!seenSignals.contains(k)) {
                         seenSignals.add(k);
+                        signalSince.putIfAbsent(k, nowTicks());
                         int[] p = HouseClassifier.unkey(k);
                         plugin.getLogger().info("Decay signal placed at " + p[0] + "," + p[1] + "," + p[2]
                                 + " inside=" + inside + " " + h.stats());
