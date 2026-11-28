@@ -15,7 +15,7 @@ Two deliverables: split `DecayModule` by responsibility and run the fast-forward
 
 | Step | Extract | Keeps |
 |---|---|---|
-| 1 | `DecayRegistry` then `ChunkDebtQueue` | Strain extracted; next move `registered`, `key` and `kindOf` into DecayRegistry, then the chunk queue |
+| 1 | `DecayRegistry` then `ChunkDebtQueue` | Strain and the material classification (`kindOf`, default-decay rules, STONE) extracted; next move the `registered` map and `key` |
 | 2 | `HotspotManager` | `advanceHotspots`, signal TTL, ruin entities, particles |
 | 3 | `CrackRenderer` | `renderCracks` plus the network overlay |
 | 4 | `DecayPersistence` | `saveState`, `loadState`, hotspot serialization |

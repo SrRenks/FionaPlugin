@@ -25,22 +25,6 @@ import java.util.Set;
  */
 public final class DecayModule implements EcoModule, Listener {
 
-    // material ids do BiomeCore.decay: 0 wood, 1 metal, 2 organic (3 stone
-    // existe na API, mas nenhum material desta lista cai em stone).
-    private static final int WOOD = 0, METAL = 1, ORGANIC = 2;
-
-    /** Metal is an exact name: a wide suffix such as "_slab" would catch copper_slab. */
-    private static final Set<String> METAL_BLOCKS =
-            Set.of("iron_block", "copper_block", "gold_block", "iron_bars");
-    private static final Set<String> ORGANIC_BLOCKS = Set.of("hay_block", "melon", "pumpkin");
-
-    private static final String[] WOOD_PREFIXES = {
-            "oak_", "spruce_", "birch_", "jungle_", "acacia_", "dark_oak_",
-            "mangrove_", "cherry_", "bamboo_", "crimson_", "warped_", "stripped_"
-    };
-    private static final String[] WOOD_SUFFIXES =
-            {"_log", "_planks", "_fence", "_stairs", "_slab", "_door", "_trapdoor", "_sign"};
-
     private static final long DEFAULT_INTERVAL_SECONDS = 7200L;
     private static final double DEFAULT_DAMAGE_PER_HIT = 0.02;
     /** Guard rail against absurd config: above one day the tick period overflows. */
@@ -236,9 +220,9 @@ public final class DecayModule implements EcoModule, Listener {
         Block b = e.getBlockPlaced();
         structures.add(b.getX(), b.getY(), b.getZ());
         maybeClassify(b);
-        int kind = kindOf(b.getType());
+        int kind = DecayRegistry.kindOf(b.getType());
         if (kind < 0) {
-            if (!b.getType().isSolid() || !decaysByDefault(b.getType())) return;
+            if (!b.getType().isSolid() || !DecayRegistry.decaysByDefault(b.getType())) return;
             kind = 3;
         }
         String world = b.getWorld().getName();
@@ -645,7 +629,7 @@ public final class DecayModule implements EcoModule, Listener {
                 Material was = n.getType();
                 if (audit != null) audit.removal(n.getState());
                 n.setType(Material.AIR, false);
-                if (kindOf(was) >= 0) counters.broken++;
+                if (DecayRegistry.kindOf(was) >= 0) counters.broken++;
                 breakChain(n, depth + 1);
             }
         }
@@ -871,7 +855,7 @@ public final class DecayModule implements EcoModule, Listener {
                 for (int z = minZ; z <= maxZ; z++) {
                     Block b = world.getBlockAt(x, y, z);
                     if (b.getType().isAir()) continue;
-                    int kind = kindOf(b.getType());
+                    int kind = DecayRegistry.kindOf(b.getType());
                     if (kind < 0) {
                         if (!b.getType().isSolid()) continue;
                         kind = 3;
@@ -987,7 +971,7 @@ public final class DecayModule implements EcoModule, Listener {
                 structures.remove(s.x, s.y, s.z);
                 pruned++;
             } else {
-                int kind = kindOf(b.getType());
+                int kind = DecayRegistry.kindOf(b.getType());
                 if (kind < 0) kind = 3;
                 Strain fresh = new Strain(s.world, s.x, s.y, s.z, b.getType(), kind);
                 fresh.lastTick = nowTicks();
@@ -1006,42 +990,6 @@ public final class DecayModule implements EcoModule, Listener {
 
 
     /** True for solids that decay under the stone profile when no specific kind applies. */
-    private static boolean decaysByDefault(Material m) {
-        if (!m.isSolid()) return false;
-        String n = m.name();
-        return !(n.contains("CHEST") || n.contains("FURNACE") || n.contains("BARREL")
-                || n.contains("SHULKER") || n.contains("HOPPER") || n.contains("DISPENSER")
-                || n.contains("DROPPER") || n.contains("CAULDRON") || n.contains("BED")
-                || n.contains("BEACON") || n.contains("SPAWNER") || n.contains("COMMAND")
-                || n.contains("BARRIER") || n.contains("STRUCTURE") || n.contains("JIGSAW")
-                || n.endsWith("_SIGN") || n.endsWith("_BANNER") || n.endsWith("_CARPET")
-                || n.contains("FLOWER_POT") || n.endsWith("_BUTTON") || n.endsWith("_PLATE")
-                || n.endsWith("_TORCH") || n.endsWith("_LANTERN") || n.endsWith("_CHAIN"));
-    }
-
-    /** 0 wood, 1 metal, 2 organic; -1 = does not decay. */
-    static int kindOf(Material material) {
-        if (material == null) return -1;
-        String n = material.name().toLowerCase(Locale.ROOT);
-        if (METAL_BLOCKS.contains(n)) return METAL;
-        if (ORGANIC_BLOCKS.contains(n)) return ORGANIC;
-        if (n.endsWith("_leaves")) return ORGANIC;
-        boolean woodName = false;
-        for (String pre : WOOD_PREFIXES) {
-            if (n.startsWith(pre)) { woodName = true; break; }
-        }
-        if (woodName) {
-            for (String suffix : WOOD_SUFFIXES) {
-                if (n.endsWith(suffix)) return WOOD;
-            }
-        }
-        if (n.contains("stone") || n.contains("bricks") || n.contains("terracotta")
-                || n.contains("sandstone") || n.contains("blackstone") || n.contains("basalt")
-                || n.contains("deepslate") || n.equals("cobblestone") || n.equals("mossy_cobblestone")) {
-            return 3;
-        }
-        return -1;
-    }
 
     static String key(String world, int x, int y, int z) {
         return world + ':' + x + ':' + y + ':' + z;
