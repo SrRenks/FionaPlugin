@@ -41,7 +41,7 @@ Copy the jars you want into the server's `plugins/` directory:
 | `/flora stats` | crop attempts and harvests |
 | `/sprout` | tree growth stats |
 | `/decay` | decay stats |
-| `/decay import`, `/decay simulate` | admin tools, permission `fiona.decay.admin` |
+| `/decay import`, `/decay simulate`, `/decay resync` | admin tools, permission `fiona.decay.admin` |
 
 ## Permissions
 

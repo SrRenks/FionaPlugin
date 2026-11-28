@@ -30,7 +30,8 @@ Structure decay, hotspots, cracks, repair and integrations.
 - Done earlier: profiles, hotspot persistence, worst-first clay repair.
 - Done now: elapsed-tick damage settlement and a bounded chunk queue that loads, settles and unloads chunks with tracked blocks; pure damage math test.
 - Done: crack-level mapping (0..1 debt -> 10 levels, rupture at 1.0) with a pure test; CoreProtect declared as softdepend.
-- Designed and pending: tessellated network feeding the levels, CoreProtect `#decay` logging and resync, TTL/repetition, entities in ruin, redstone config, module split.
+- Done: CoreProtect adapter (reflection, `#decay` removals, `/decay resync` for restored/pruned blocks).
+- Designed and pending: tessellated network feeding the levels, TTL/repetition, entities in ruin, redstone config, module split.
 
 ## Acceptance
 

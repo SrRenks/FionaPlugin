@@ -18,6 +18,7 @@ public final class DecayPlugin extends JavaPlugin implements CommandExecutor {
         }
         decay = new DecayModule(this, service);
         decay.enable();
+        decay.setAudit(DecayAudit.create(this));
         Objects.requireNonNull(getCommand("decay")).setExecutor(this);
     }
 
@@ -29,7 +30,7 @@ public final class DecayPlugin extends JavaPlugin implements CommandExecutor {
     private static boolean isAdmin(String sub) {
         return sub.equalsIgnoreCase("import") || sub.equalsIgnoreCase("simulate")
                 || sub.equalsIgnoreCase("damage") || sub.equalsIgnoreCase("classify")
-                || sub.equalsIgnoreCase("policy");
+                || sub.equalsIgnoreCase("policy") || sub.equalsIgnoreCase("resync");
     }
 
     @Override
@@ -67,6 +68,17 @@ public final class DecayPlugin extends JavaPlugin implements CommandExecutor {
             } catch (NumberFormatException ex) {
                 sender.sendMessage("usage: /decay import <x1> <y1> <z1> <x2> <y2> <z2>");
             }
+            return true;
+        }
+        if (args.length <= 2 && args[0].equalsIgnoreCase("resync")) {
+            int radius = 32;
+            if (args.length == 2) {
+                try { radius = Math.max(1, Math.min(256, Integer.parseInt(args[1]))); }
+                catch (NumberFormatException ex) { sender.sendMessage("usage: /decay resync [radius]"); return true; }
+            }
+            org.bukkit.Location loc = sender instanceof org.bukkit.entity.Player p ? p.getLocation()
+                    : sender.getServer().getWorlds().get(0).getSpawnLocation();
+            sender.sendMessage(decay.resync(loc.getWorld(), loc.getBlockX(), loc.getBlockZ(), radius));
             return true;
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("simulate")) {
