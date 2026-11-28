@@ -77,6 +77,7 @@ public final class DecayModule implements EcoModule, Listener {
     private long repaired;
     private long particles;
     private boolean particlesEnabled = true;
+    private boolean simulating;
     private final java.util.Random rng = new java.util.Random();
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
@@ -311,7 +312,7 @@ public final class DecayModule implements EcoModule, Listener {
             float rate = rateAt(b, s.kind);
             double before = s.damage;
             s.damage += damagePerHit * rate;
-            if (houseDetection && houseAt(s.x, s.y, s.z)) houseDamage(key, s, b, before);
+            if (before < 0.25 && s.damage >= 0.25) openHotspot(s, b);
             if (s.damage >= 1.0) breakNow(key, s, b, rate);
         }
     }
@@ -359,17 +360,16 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
     /** Damage crossing 25% opens a hotspot: special signals warn of the coming crack. */
-    private void houseDamage(String key, Strain s, Block b, double before) {
-        boolean crossed = before < 0.25 && s.damage >= 0.25;
-        if (!crossed) return;
+    private void openHotspot(Strain s, Block b) {
+        if (policyKind(b) == DecayPolicy.Kind.NONE || policyKind(b) == DecayPolicy.Kind.COSMETIC) return;
         StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
         if (c == null) return;
         Hotspot h = hotspots.get(c.id);
         if (h == null) {
             int needed = Math.max(4, Math.min(20, c.volume() / 24));
-            h = new Hotspot(c.id, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed);
+            h = new Hotspot(c, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed);
             hotspots.put(c.id, h);
-            plugin.getLogger().info("Decay hotspot at " + key + " needed=" + needed);
+            plugin.getLogger().info("Decay hotspot at " + c.minX + "," + c.minY + "," + c.minZ + " needed=" + needed);
         }
     }
 
@@ -387,9 +387,8 @@ public final class DecayModule implements EcoModule, Listener {
                     plugin.getLogger().info("Decay signal lost without a player at " + p[0] + "," + p[1] + "," + p[2]);
                 }
             }
-            if (!h.cracked() && h.standing() == 0) {
-                if (h.dormantUntil() == 0) h.dormantFor(120_000L);
-                else if (System.currentTimeMillis() >= h.dormantUntil()) h.rearm();
+            if (!h.cracked() && h.standing() == 0 && h.dormantUntil() > 0) {
+                if (simulating || System.currentTimeMillis() >= h.dormantUntil()) h.clearDormancy();
                 else continue;
             }
             if (particlesEnabled) {
@@ -403,7 +402,9 @@ public final class DecayModule implements EcoModule, Listener {
                 continue;
             }
             boolean inside = h.placed() % 2 == 0;
-            if (HotspotSpawner.spawn(world, h, inside, rng)) {
+            boolean ok = HotspotSpawner.spawn(world, h, inside, rng);
+            if (!ok) ok = HotspotSpawner.spawn(world, h, !inside, rng);
+            if (ok) {
                 for (Long k : h.signals().keySet()) {
                     if (!seenSignals.contains(k)) {
                         seenSignals.add(k);
@@ -595,9 +596,14 @@ public final class DecayModule implements EcoModule, Listener {
     public String simulate(int days, int dayMinutes) {
         long sweeps = (long) days * dayMinutes * 60L / Math.max(1, intervalSeconds);
         sweeps = Math.min(sweeps, 10000);
-        for (long i = 0; i < sweeps; i++) {
-            sweep();
-            advanceHotspots();
+        simulating = true;
+        try {
+            for (long i = 0; i < sweeps; i++) {
+                sweep();
+                advanceHotspots();
+            }
+        } finally {
+            simulating = false;
         }
         saveState();
         return "simulated days=" + days + " sweeps=" + sweeps + " " + stats();

@@ -40,17 +40,19 @@ public final class HotspotSpawner {
     }
 
     private static boolean outside(World world, Hotspot hotspot, Random rng) {
-        int x0 = hotspot.minX - 1, y0 = hotspot.minY - 1, z0 = hotspot.minZ - 1;
-        int x1 = hotspot.maxX + 1, y1 = hotspot.maxY + 1, z1 = hotspot.maxZ + 1;
-        int tries = 0;
-        while (tries++ < 256) {
-            int x = x0 + rng.nextInt(x1 - x0 + 1);
-            int y = y0 + rng.nextInt(y1 - y0 + 1);
-            int z = z0 + rng.nextInt(z1 - z0 + 1);
-            if (hotspot.signals().containsKey(Hotspot.key(x, y, z))) continue;
-            Block air = world.getBlockAt(x, y, z);
-            if (!air.getType().isAir()) continue;
-            if (place(air, hotspot, x, y, z, rng)) return true;
+        java.util.List<Long> keys = new java.util.ArrayList<>(hotspot.cluster.blocks.keySet());
+        if (keys.isEmpty()) return false;
+        int start = rng.nextInt(keys.size());
+        for (int i = 0; i < keys.size(); i++) {
+            long key = keys.get((start + i) % keys.size());
+            int[] p = HouseClassifier.unkey(key);
+            for (BlockFace f : SIDES) {
+                int x = p[0] + f.getModX(), y = p[1] + f.getModY(), z = p[2] + f.getModZ();
+                if (hotspot.signals().containsKey(Hotspot.key(x, y, z))) continue;
+                Block air = world.getBlockAt(x, y, z);
+                if (!air.getType().isAir()) continue;
+                if (place(air, hotspot, x, y, z, rng)) return true;
+            }
         }
         return false;
     }

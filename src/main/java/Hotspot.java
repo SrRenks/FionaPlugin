@@ -9,6 +9,7 @@ import java.util.Map;
  */
 public final class Hotspot {
     public final int clusterId;
+    public final StructureTracker.Cluster cluster;
     public final int minX, minY, minZ, maxX, maxY, maxZ;
     public final int needed;
     private final Map<Long, Integer> signals = new LinkedHashMap<>(); // pos -> 0 vine, 1 cobweb
@@ -19,8 +20,9 @@ public final class Hotspot {
     private long dormantUntil;
     private int blockedSpawns;
 
-    public Hotspot(int clusterId, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed) {
-        this.clusterId = clusterId;
+    public Hotspot(StructureTracker.Cluster cluster, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed) {
+        this.clusterId = cluster.id;
+        this.cluster = cluster;
         this.minX = minX; this.minY = minY; this.minZ = minZ;
         this.maxX = maxX; this.maxY = maxY; this.maxZ = maxZ;
         this.needed = Math.max(2, needed);
@@ -58,6 +60,7 @@ public final class Hotspot {
 
     /** Signals cleared: stay quiet for a while before warning again. */
     public void dormantFor(long millis) { dormantUntil = System.currentTimeMillis() + millis; }
+    public void clearDormancy() { dormantUntil = 0; }
     public long dormantUntil() { return dormantUntil; }
     public void rearm() { dormantUntil = 0; }
     public Map<Long, Integer> signals() { return signals; }
