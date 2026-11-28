@@ -23,6 +23,11 @@ Animal vigor, breeding, spawning and integration with the other modules.
 6. Read food availability from flora and foliage from sprout through `api`.
 7. Split `FaunaModule` into herd registry, vitality, breeding, spawning, ride and commands.
 
+## Status
+
+- Done: optional neglect death (off by default), hoglin in the Nether rules, spawn cap per chunk.
+- Pending: two-bot test, 30-day balance table, breeding caps, flora/sprout integration, module split.
+
 ## Acceptance
 
 - No animal dies from neglect with the default config.
