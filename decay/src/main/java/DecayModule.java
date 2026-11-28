@@ -66,6 +66,7 @@ public final class DecayModule implements EcoModule, Listener {
     private final java.util.Random rng = new java.util.Random();
     private final SweepEngine engine;
     private final HotspotService hotspotService;
+    private final CrackOverlay overlay;
     private final ChunkDebtQueue chunkQueue;
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
@@ -76,6 +77,8 @@ public final class DecayModule implements EcoModule, Listener {
                 sweepSettings(), hooks);
         this.hotspotService = new HotspotService(
                 new HotspotService.Wiring(plugin.getServer(), structures, counters, rng), hooks);
+        this.overlay = new CrackOverlay(new CrackOverlay.Wiring(
+                plugin.getServer(), registered, structures, hotspotService, counters), () -> houseDetection);
         this.chunkQueue = new ChunkDebtQueue(plugin.getServer(), registered, engine);
     }
 
@@ -133,7 +136,7 @@ public final class DecayModule implements EcoModule, Listener {
             @Override
             public void run() { sweep(); }
         }.runTaskTimer(plugin, ticks, ticks);
-        crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::renderCracks, 20L, 20L);
+        crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, overlay::render, 20L, 20L);
         hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, hotspotService::advance, 80L, 80L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::flushDirty, 100L, 100L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> pistonBudget = 0, 1L, 1L);
@@ -358,12 +361,6 @@ public final class DecayModule implements EcoModule, Listener {
         return true;
     }
 
-    /** true quando o bloco pertence a uma estrutura classificada como casa. */
-    public boolean houseAt(int x, int y, int z) {
-        StructureTracker.Cluster c = structures.at(x, y, z);
-        return c != null && (c.house || c.wasHouse);
-    }
-
     /** Command helper: prints the cluster data for a position. */
     public String classifyAt(int x, int y, int z) {
         StructureTracker.Cluster c = structures.at(x, y, z);
@@ -394,43 +391,6 @@ public final class DecayModule implements EcoModule, Listener {
                 c.ruin = true;
                 plugin.getLogger().info("Decay ruin cluster=" + c.id + " volume=" + c.volume()
                         + "/" + c.originalVolume);
-            }
-        }
-    }
-
-    /** Client-side crack overlay for damaged house blocks, refreshed every second. */
-    private void renderCracks() {
-        int sent = 0;
-        for (Map.Entry<String, Strain> e : registered.entrySet()) {
-            Strain s = e.getValue();
-            if (s.damage < 0.05 || sent > 200) continue;
-            if (!houseDetection || !houseAt(s.x, s.y, s.z)) continue;
-            World w = plugin.getServer().getWorld(s.world);
-            if (w == null || w.getPlayers().isEmpty()) continue;
-            Block b = w.getBlockAt(s.x, s.y, s.z);
-            float progress = (float) Math.min(0.9, Math.max(0.1, s.damage));
-            for (org.bukkit.entity.Player p : w.getPlayers()) {
-                if (p.getLocation().distanceSquared(b.getLocation()) > 4096) continue;
-                p.sendBlockDamage(b.getLocation(), progress, 1_000_000 + s.x * 131 + s.y * 17 + s.z * 7);
-                sent++;
-                counters.cracksSent++;
-            }
-        }
-        for (Hotspot h : hotspotService.all()) {
-            if (!h.cracked()) continue;
-            World w = plugin.getServer().getWorld(h.world);
-            if (w == null || w.getPlayers().isEmpty()) continue;
-            int z = (h.minZ + h.maxZ) / 2;
-            for (CrackNetwork.Cell cell : h.network) {
-                Block b = w.getBlockAt(h.minX + cell.x(), h.minY + cell.y(), z);
-                if (b.getType() == Material.AIR) continue;
-                float progress = (float) Math.min(0.9, cell.level() / 10.0);
-                for (org.bukkit.entity.Player p : w.getPlayers()) {
-                    if (p.getLocation().distanceSquared(b.getLocation()) > 4096) continue;
-                    p.sendBlockDamage(b.getLocation(), progress,
-                            2_000_000 + h.clusterId * 71 + cell.x() * 13 + cell.y());
-                    counters.cracksSent++;
-                }
             }
         }
     }
