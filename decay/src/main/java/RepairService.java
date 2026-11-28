@@ -1,7 +1,7 @@
 import org.bukkit.Material;
 import org.bukkit.Particle;
-import org.bukkit.Server;
 import org.bukkit.Sound;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -22,11 +22,9 @@ import java.util.function.LongSupplier;
 final class RepairService {
 
     /** Collaborators the service reads. */
-    record Wiring(Server server, Map<String, Strain> registered, StructureTracker structures,
-                  DecayCounters counters) {
+    record Wiring(Map<String, Strain> registered, StructureTracker structures, DecayCounters counters) {
     }
 
-    private final Server server;
     private final Map<String, Strain> registered;
     private final StructureTracker structures;
     private final DecayCounters counters;
@@ -38,7 +36,6 @@ final class RepairService {
     private double levelDamage = 0.1;
 
     RepairService(Wiring wiring, LongSupplier clock, Consumer<String> log) {
-        this.server = wiring.server();
         this.registered = wiring.registered();
         this.structures = wiring.structures();
         this.counters = wiring.counters();
@@ -75,7 +72,7 @@ final class RepairService {
                 b.getLocation().add(0.5, 0.5, 0.5), 6, 0.3, 0.3, 0.3, 0);
         b.getWorld().playSound(b.getLocation(), Sound.BLOCK_ANVIL_USE, 1.0f, 1.0f);
         if (c != null && c.house) Disrepair.cleanOne(b.getWorld(), c);
-        if (c != null && crackCleared(c)) {
+        if (c != null && crackCleared(c, b.getWorld())) {
             b.getWorld().spawnParticle(Particle.TRIAL_SPAWNER_DETECTION_OMINOUS,
                     b.getLocation().add(0.5, 0.5, 0.5), 12, 0.4, 0.4, 0.4, 0);
             b.getWorld().playSound(b.getLocation(), Sound.ENTITY_ELDER_GUARDIAN_HURT, 1.4f, 0.8f);
@@ -120,11 +117,10 @@ final class RepairService {
         return touched;
     }
 
-    private boolean crackCleared(StructureTracker.Cluster c) {
-        String world = server.getWorlds().get(0).getName();
+    private boolean crackCleared(StructureTracker.Cluster c, World world) {
         for (Long bk : c.blocks.keySet()) {
             int[] p = HouseClassifier.unkey(bk);
-            Strain st = registered.get(DecayRegistry.key(world, p[0], p[1], p[2]));
+            Strain st = registered.get(DecayRegistry.key(world.getName(), p[0], p[1], p[2]));
             if (st != null && st.damage >= levelDamage) return false;
         }
         return true;

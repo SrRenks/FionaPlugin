@@ -53,7 +53,7 @@ final class CrackOverlay {
             World w = server.getWorld(s.world);
             if (w == null || w.getPlayers().isEmpty()) continue;
             Block b = w.getBlockAt(s.x, s.y, s.z);
-            float progress = (float) Math.min(0.9, Math.max(0.1, s.damage));
+            float progress = (float) Math.min(0.9, Math.max(0.1, CrackLevels.level(s.damage) / 10.0));
             for (Player p : w.getPlayers()) {
                 if (p.getLocation().distanceSquared(b.getLocation()) > REACH_SQUARED) continue;
                 p.sendBlockDamage(b.getLocation(), progress, 1_000_000 + s.x * 131 + s.y * 17 + s.z * 7);

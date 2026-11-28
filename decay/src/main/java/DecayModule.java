@@ -40,6 +40,9 @@ public final class DecayModule implements EcoModule, Listener {
     private BukkitTask task;
     private BukkitTask crackTask;
     private BukkitTask hotspotTask;
+    private BukkitTask dirtyTask;
+    private BukkitTask pistonTask;
+    private BukkitTask saveTask;
     private final Map<String, Integer> crackStage = new java.util.HashMap<>();
     private boolean listening;
     private boolean enabled;
@@ -79,7 +82,7 @@ public final class DecayModule implements EcoModule, Listener {
         this.overlay = new CrackOverlay(new CrackOverlay.Wiring(
                 plugin.getServer(), registered, structures, hotspotService, counters), () -> houseDetection);
         this.repairService = new RepairService(new RepairService.Wiring(
-                plugin.getServer(), registered, structures, counters), this::nowTicks, plugin.getLogger()::info);
+                registered, structures, counters), this::nowTicks, plugin.getLogger()::info);
         this.persistence = new DecayPersistence(new DecayPersistence.Wiring(
                 plugin.getDataFolder(), plugin.getServer(), registered, structures, hotspotService), hooks);
         this.chunkQueue = new ChunkDebtQueue(plugin.getServer(), registered, engine);
@@ -141,10 +144,10 @@ public final class DecayModule implements EcoModule, Listener {
         }.runTaskTimer(plugin, ticks, ticks);
         crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, overlay::render, 20L, 20L);
         hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, hotspotService::advance, 80L, 80L);
-        plugin.getServer().getScheduler().runTaskTimer(plugin, classifier::flushDirty, 100L, 100L);
-        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> pistonBudget = 0, 1L, 1L);
+        dirtyTask = plugin.getServer().getScheduler().runTaskTimer(plugin, classifier::flushDirty, 100L, 100L);
+        pistonTask = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> pistonBudget = 0, 1L, 1L);
         persistence.load();
-        plugin.getServer().getScheduler().runTaskTimer(plugin, persistence::saveIfDue, 1200L, 1200L);
+        saveTask = plugin.getServer().getScheduler().runTaskTimer(plugin, persistence::saveIfDue, 1200L, 1200L);
         enabled = true;
         plugin.getLogger().info("Decay: enabled (interval " + intervalSeconds + "s, damage/sweep "
                 + damagePerHit + ", decorative=" + decorativeMode + ", house=" + houseDetection + ")");
@@ -163,6 +166,18 @@ public final class DecayModule implements EcoModule, Listener {
         if (hotspotTask != null) {
             hotspotTask.cancel();
             hotspotTask = null;
+        }
+        if (dirtyTask != null) {
+            dirtyTask.cancel();
+            dirtyTask = null;
+        }
+        if (pistonTask != null) {
+            pistonTask.cancel();
+            pistonTask = null;
+        }
+        if (saveTask != null) {
+            saveTask.cancel();
+            saveTask = null;
         }
         if (listening) {
             HandlerList.unregisterAll(this);
@@ -246,11 +261,11 @@ public final class DecayModule implements EcoModule, Listener {
         }
     }
 
-    /** Command helper: prints the cluster data for a position. */
-    public String classifyAt(int x, int y, int z) {
+    /** Command helper: prints the cluster data for a position in one world. */
+    public String classifyAt(World world, int x, int y, int z) {
         StructureTracker.Cluster c = structures.at(x, y, z);
         if (c == null) return "no structure at " + x + "," + y + "," + z;
-        classifier.classify(c, plugin.getServer().getWorlds().get(0));
+        classifier.classify(c, world);
         return "volume=" + c.volume() + " bbox=" + c.minX + "," + c.minY + "," + c.minZ
                 + ".." + c.maxX + "," + c.maxY + "," + c.maxZ + " house=" + c.house;
     }
@@ -287,10 +302,9 @@ public final class DecayModule implements EcoModule, Listener {
         repairService.onRepair(e);
     }
 
-    /** Test helper: current damage of a registered block, or -1. */
-    public double damageAt(int x, int y, int z) {
-        World w = plugin.getServer().getWorlds().get(0);
-        Strain s = registered.get(DecayRegistry.key(w.getName(), x, y, z));
+    /** Test helper: current damage of a registered block in the given world, or -1. */
+    public double damageAt(World world, int x, int y, int z) {
+        Strain s = registered.get(DecayRegistry.key(world.getName(), x, y, z));
         return s == null ? -1 : s.damage;
     }
 
@@ -432,8 +446,9 @@ public final class DecayModule implements EcoModule, Listener {
         }
 
         @Override
-        public void classify(StructureTracker.Cluster cluster) {
-            classifier.classify(cluster, plugin.getServer().getWorlds().get(0));
+        public void classify(StructureTracker.Cluster cluster, String worldName) {
+            World w = plugin.getServer().getWorld(worldName);
+            if (w != null) classifier.classify(cluster, w);
         }
 
         @Override
