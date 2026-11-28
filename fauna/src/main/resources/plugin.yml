@@ -1,0 +1,8 @@
+name: FionaFauna
+version: 0.1
+main: FaunaPlugin
+api-version: '1.21'
+depend: [FionaCore]
+commands:
+  fauna:
+    description: fauna status
