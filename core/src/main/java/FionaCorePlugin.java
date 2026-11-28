@@ -14,6 +14,15 @@ public final class FionaCorePlugin extends JavaPlugin implements org.bukkit.comm
     public void onEnable() {
         File dir = getDataFolder();
         dir.mkdirs();
+        for (String name : new String[]{"fauna.yml", "flora.yml", "sprout.yml", "decay.yml"}) {
+            File file = new File(dir, name);
+            if (file.isFile()) continue;
+            try {
+                saveResource(name, false);
+            } catch (IllegalArgumentException ex) {
+                getLogger().warning("missing default resource " + name);
+            }
+        }
         boolean fauna = core.load("fauna", new File(dir, "fauna.yml"), new File(dir, "fauna-cache.bin"), "fauna", true);
         boolean flora = core.load("flora", new File(dir, "flora.yml"), new File(dir, "flora-cache.bin"), "flora", false);
         boolean sprout = core.load("sprout", new File(dir, "sprout.yml"), new File(dir, "sprout-cache.bin"), "sprout", false);
