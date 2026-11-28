@@ -197,6 +197,8 @@ public final class BiomeCore implements BiomeService {
 
     private static float f(Object o) { return o instanceof Number n ? n.floatValue() : 1.0f; }
 
+    public boolean hasDecay() { return decayTable != null; }
+
     /** material: 0 wood, 1 metal, 2 organic, 3 stone. */
     @Override
     public float decay(Biome biome, int material) {
@@ -225,15 +227,15 @@ public final class BiomeCore implements BiomeService {
 
     private boolean readCache(File cache, String hash) {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(cache)))) {
-            if (in.readInt() != SCHEMA) return false;
-            if (!hash.equals(in.readUTF())) return false;
-            int nb = in.readInt(), ns = in.readInt();
-            table = new float[nb * ns * 3];
-            for (int i = 0; i < table.length; i++) table[i] = in.readFloat();
+            float[] table = CacheCodec.read(in, SCHEMA, hash);
+            if (table == null) return false;
+            this.table = table;
+            int nb = in.readInt();
+            int ns = in.readInt();
             Registry<Biome> reg = Bukkit.getRegistry(Biome.class);
             for (Biome b : reg) { biomes.add(b); biomeId.put(b.getKey().getKey(), biomes.size() - 1); }
-            int count = in.readInt();
-            for (int i = 0; i < count; i++) { String key = in.readUTF(); species.add(key); speciesId.put(key, species.size() - 1); }
+            int keys = in.readInt();
+            for (int i = 0; i < keys; i++) { String key = in.readUTF(); species.add(key); speciesId.put(key, species.size() - 1); }
             return true;
         } catch (Exception ex) {
             return false;
@@ -242,13 +244,8 @@ public final class BiomeCore implements BiomeService {
 
     private void writeCache(File cache, String hash) {
         try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(cache)))) {
-            out.writeInt(SCHEMA);
-            out.writeUTF(hash);
-            out.writeInt(biomes.size());
-            out.writeInt(species.size());
-            for (float v : table) out.writeFloat(v);
-            out.writeInt(species.size());
-            for (String s : species) out.writeUTF(s);
+            CacheCodec.write(out, SCHEMA, hash, biomes.size(), species.size(), table, species);
         } catch (Exception ignored) {}
     }
+
 }
