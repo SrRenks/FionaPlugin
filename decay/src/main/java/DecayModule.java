@@ -31,7 +31,6 @@ public final class DecayModule implements EcoModule, Listener {
     private static final long MAX_INTERVAL_SECONDS = 86_400L;
 
     private final JavaPlugin plugin;
-    private final BiomeService core;
     /** String key "world:x:y:z" -> block debt, in placement order. */
     private final Map<String, Strain> registered = new LinkedHashMap<>();
 
@@ -73,10 +72,19 @@ public final class DecayModule implements EcoModule, Listener {
     private int pistonBudget;
     private static final int PISTON_BUDGET = 200;
     private final java.util.Random rng = new java.util.Random();
+    private final SweepEngine engine;
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
-        this.core = core;
+        this.engine = new SweepEngine(
+                new SweepEngine.Wiring(plugin.getServer(), registered, structures, core, counters, rng),
+                sweepSettings(), new ModuleHooks());
+    }
+
+    /** Flat config snapshot for the sweep; rebuilt when {@code enable()} reads the file. */
+    private SweepSettings sweepSettings() {
+        return new SweepSettings(intervalSeconds, damagePerHit, cosmeticChance, houseDetection,
+                houseProtection, junkMultiplier, decorativeProtection, decorativeMode, redstoneMode);
     }
 
     @Override
@@ -120,6 +128,7 @@ public final class DecayModule implements EcoModule, Listener {
         crackLevelDamage = Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1));
         repairLevelsPerClay = Math.max(1, cfg.getInt("decay.repair-levels-per-clay", 2));
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
+        engine.configure(sweepSettings());
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         listening = true;
         long ticks = intervalSeconds * 20L;
@@ -397,31 +406,8 @@ public final class DecayModule implements EcoModule, Listener {
     private void sweep() {
         if (registered.isEmpty()) return;
         long now = nowTicks();
-        for (String key : new ArrayList<>(registered.keySet())) {
-            Strain s = registered.get(key);
-            if (s == null) continue;
-            Block b = liveBlock(key, s);
-            if (b == null) continue;
-            applyStrain(key, s, b, now);
-        }
+        engine.sweep(now);
         processChunkQueue(now);
-    }
-
-    private void applyStrain(String key, Strain s, Block b, long now) {
-        DecayPolicy.Kind policy = policyKind(b);
-        if (policy == DecayPolicy.Kind.NONE) { registered.remove(key); return; }
-        if (policy == DecayPolicy.Kind.COSMETIC) {
-            if (rng.nextDouble() < cosmeticChance) cosmeticWear(b);
-            return;
-        }
-        long elapsed = now - s.lastTick;
-        if (elapsed <= 0) return;
-        s.lastTick = now;
-        float rate = rateAt(b, s.kind);
-        double before = s.damage;
-        s.damage += damageFor(elapsed, intervalSeconds, damagePerHit, rate);
-        if (before < 0.25 && s.damage >= 0.25) openHotspot(s, b);
-        if (s.damage >= 1.0) breakNow(key, s, b, rate);
     }
 
     /** Loads a few chunks with tracked blocks, settles their debt and unloads them. */
@@ -447,7 +433,7 @@ public final class DecayModule implements EcoModule, Listener {
                 if (s == null) continue;
                 Block b = w.getBlockAt(s.x, s.y, s.z);
                 if (b.getType() != s.material) { registered.remove(k); continue; }
-                applyStrain(k, s, b, now);
+                engine.settle(k, s, b, now);
             }
             w.unloadChunk(cx, cz, false);
             budget--;
@@ -455,43 +441,9 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
 
-    /** Live block from the registry; pruned when y or material differs, unloaded world just delays. */
-    private Block liveBlock(String key, Strain s) {
-        World w = plugin.getServer().getWorld(s.world);
-        if (w == null) return null;                            // unloaded world: keep the debt
-        if (s.y < w.getMinHeight() || s.y >= w.getMaxHeight()) {
-            registered.remove(key);
-            return null;
-        }
-        if (!w.isChunkLoaded(s.x >> 4, s.z >> 4)) return null; // chunk unloaded: next sweep
-        Block b = w.getBlockAt(s.x, s.y, s.z);
-        if (b.getType() != s.material) {                       // quebrado/trocado por fora
-            registered.remove(key);
-            return null;
-        }
-        return b;
-    }
-
-    /** rate do biome core; negativo/NaN viram 0 (congela em vez de "curar"). */
     /** Policy for a registered block: redstone exempt, houses structural, decoration cosmetic. */
     public DecayPolicy.Kind policyKind(Block b) {
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
-        boolean redstone = DecayRegistry.touchesRedstone(b);
-        String name = b.getType().name();
-        if (redstone && DecayPolicy.isRedstoneMasonry(name)) redstone = false;       // block/lamp age
-        if (redstone && !"protect".equalsIgnoreCase(redstoneMode)
-                && c != null && c.logicShare > 0.8) redstone = false;                  // shell ages outside protect
-        if (redstone && "decay".equalsIgnoreCase(redstoneMode)) redstone = false;
-        if (redstone && "ruin-only".equalsIgnoreCase(redstoneMode) && c != null && c.ruin) redstone = false;
-        return DecayPolicy.classify(c != null && (c.house || c.wasHouse), redstone, decorativeMode);
-    }
-
-    /** Cosmetic wear: vines and cobwebs, never destruction. */
-    private void cosmeticWear(Block b) {
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
-        int placed = c == null ? 0 : Disrepair.place(b.getWorld(), c, 1, 1);
-        if (placed == 0) placed = Disrepair.cosmetic(b.getWorld(), b, rng);
-        if (placed > 0) counters.cosmeticWear++;
+        return engine.policyKind(b);
     }
 
     /** Damage crossing 25% opens a hotspot: special signals warn of the coming crack. */
@@ -506,6 +458,16 @@ public final class DecayModule implements EcoModule, Listener {
             h = new Hotspot(b.getWorld().getName(), c, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed, gen);
             hotspots.put(c.id, h);
             plugin.getLogger().info("Decay hotspot at " + c.minX + "," + c.minY + "," + c.minZ + " needed=" + needed);
+        }
+    }
+
+    /** After a rupture, a cracked hotspot reopens on another part of the same cluster. */
+    private void afterBreak(Strain s, Block b) {
+        StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
+        Hotspot prior = c == null ? null : hotspots.get(c.id);
+        if (prior != null && prior.cracked()) {
+            hotspots.remove(c.id);
+            openHotspot(s, b);
         }
     }
 
@@ -600,31 +562,6 @@ public final class DecayModule implements EcoModule, Listener {
         }
     }
 
-    /** Breaks blocks that lost the block below them, so nothing floats. */
-    private void breakChain(Block broken, int depth) {
-        if (depth > 64) return;
-        for (org.bukkit.block.BlockFace f : new org.bukkit.block.BlockFace[]{
-                org.bukkit.block.BlockFace.UP, org.bukkit.block.BlockFace.NORTH,
-                org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.EAST,
-                org.bukkit.block.BlockFace.WEST}) {
-            Block n = broken.getRelative(f);
-            if (n.getType().isAir()) continue;
-            String nk = DecayRegistry.key(n.getWorld().getName(), n.getX(), n.getY(), n.getZ());
-            if (!registered.containsKey(nk)) continue;
-            boolean supported = n.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()
-                    || n.getType() == Material.VINE || n.getType() == Material.COBWEB;
-            if (!supported) {
-                registered.remove(nk);
-                structures.remove(n.getX(), n.getY(), n.getZ());
-                Material was = n.getType();
-                if (audit != null) audit.removal(n.getState());
-                n.setType(Material.AIR, false);
-                if (DecayRegistry.kindOf(was) >= 0) counters.broken++;
-                breakChain(n, depth + 1);
-            }
-        }
-    }
-
     /** Ruin when the cluster lost at least 40% of the volume it had when first classified. */
     private void refreshRuins() {
         for (StructureTracker.Cluster c : new java.util.ArrayList<>(structures.clusters().values())) {
@@ -673,39 +610,6 @@ public final class DecayModule implements EcoModule, Listener {
                 }
             }
         }
-    }
-
-    private float rateAt(Block b, int kind) {
-        float base = rateAt0(b, kind);
-        base *= (float) exposureOf(b);
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
-        if (c != null && c.ruin) base *= 0.5f;
-        StructureProfile.Kind profile = c == null ? StructureProfile.Kind.DECORATION : c.profile;
-        if (!houseDetection || profile == null) profile = StructureProfile.Kind.DECORATION;
-        base *= switch (profile) {
-            case JUNK -> (float) junkMultiplier;
-            case HOUSE -> (float) houseProtection;
-            case MONUMENT -> 0.05f;
-            case REDSTONE -> 0f;
-            case DECORATION -> (float) decorativeProtection;
-        };
-        return base;
-    }
-
-    /** Sky exposure: the topmost block of its column is open; anything below a roof or ground is sheltered. */
-    private static final org.bukkit.block.BlockFace[] HORIZONTAL = {
-            org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH,
-            org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST};
-
-    private static double exposureOf(Block b) {
-        World w = b.getWorld();
-        int y = b.getY();
-        if (w.getHighestBlockYAt(b.getX(), b.getZ()) <= y) return 1.0;
-        for (org.bukkit.block.BlockFace f : HORIZONTAL) {
-            Block n = b.getRelative(f);
-            if (!n.getType().isSolid() && w.getHighestBlockYAt(n.getX(), n.getZ()) <= y) return 1.0;
-        }
-        return Exposure.factor(b.getLightFromSky());
     }
 
     /** Spreads the clay over the worst blocks of the crack; returns how many it touched. */
@@ -790,33 +694,6 @@ public final class DecayModule implements EcoModule, Listener {
         World w = plugin.getServer().getWorlds().get(0);
         Strain s = registered.get(DecayRegistry.key(w.getName(), x, y, z));
         return s == null ? -1 : s.damage;
-    }
-
-    private float rateAt0(Block b, int kind) {
-        float rate = core == null ? 1.0f : core.decay(b.getBiome(), kind);
-        return rate > 0.0f ? rate : 0.0f;
-    }
-
-    /** Tries to break; if another plugin cancels, keeps the debt capped at 1.0. */
-    private void breakNow(String key, Strain s, Block b, float rate) {
-        org.bukkit.block.BlockState before = b.getState();
-        breakChain(b, 0);
-        if (!b.breakNaturally()) {
-            if (s.damage > 1.0) s.damage = 1.0;   // no infinite debt
-            return;
-        }
-        if (audit != null) audit.removal(before);
-        StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
-        Hotspot prior = c == null ? null : hotspots.get(c.id);
-        if (prior != null && prior.cracked()) {
-            hotspots.remove(c.id);
-            openHotspot(s, b);
-        }
-        registered.remove(key);
-        structures.remove(s.x, s.y, s.z);
-        counters.broken++;
-        plugin.getLogger().info("Decay: quebrou " + key + " (" + s.material
-                + ", rate=" + rate + ") — " + stats());
     }
 
     /** Registers every non-air block in the box as if a player had built it. */
@@ -957,6 +834,34 @@ public final class DecayModule implements EcoModule, Listener {
         saveState();
         return "resync restored=" + restored + " pruned=" + pruned + " " + stats()
                 + (audit == null ? "" : " " + audit.stats());
+    }
+
+    /** Connects the sweep engine callbacks back to the module state. */
+    private final class ModuleHooks implements SweepEngine.Hooks {
+        @Override
+        public void openHotspot(Strain s, Block b) {
+            DecayModule.this.openHotspot(s, b);
+        }
+
+        @Override
+        public void afterBreak(Strain s, Block b) {
+            DecayModule.this.afterBreak(s, b);
+        }
+
+        @Override
+        public void auditRemoval(org.bukkit.block.BlockState state) {
+            if (audit != null) audit.removal(state);
+        }
+
+        @Override
+        public void info(String message) {
+            plugin.getLogger().info(message);
+        }
+
+        @Override
+        public String stats() {
+            return DecayModule.this.stats();
+        }
     }
 
     public String stats() {
