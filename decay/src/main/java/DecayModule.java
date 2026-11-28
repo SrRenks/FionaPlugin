@@ -77,6 +77,7 @@ public final class DecayModule implements EcoModule, Listener {
     private long cosmeticWear;
     private double repairPerClay = 0.25;
     private int chunkBudget = 4;
+    private String redstoneMode = "protect";
     private double crackLevelDamage = 0.1;
     private int repairLevelsPerClay = 2;
     private final Map<Integer, Long> repairCooldown = new java.util.HashMap<>();
@@ -132,6 +133,7 @@ public final class DecayModule implements EcoModule, Listener {
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
         chunkBudget = Math.max(0, cfg.getInt("decay.chunks-per-sweep", 4));
+        redstoneMode = cfg.getString("decay.redstone", "protect");
         crackLevelDamage = Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1));
         repairLevelsPerClay = Math.max(1, cfg.getInt("decay.repair-levels-per-clay", 2));
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
@@ -501,7 +503,8 @@ public final class DecayModule implements EcoModule, Listener {
         String name = b.getType().name();
         if (redstone && DecayPolicy.isRedstoneMasonry(name)) redstone = false;       // block/lamp age
         if (redstone && c != null && c.logicShare > 0.8) redstone = false;           // solid logic shell ages
-        if (redstone && c != null && c.ruin) redstone = false;                       // long-term, only in ruin
+        if (redstone && "decay".equalsIgnoreCase(redstoneMode)) redstone = false;
+        if (redstone && "ruin-only".equalsIgnoreCase(redstoneMode) && c != null && c.ruin) redstone = false;
         return DecayPolicy.classify(c != null && (c.house || c.wasHouse), redstone, decorativeMode);
     }
 
