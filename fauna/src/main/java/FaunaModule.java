@@ -35,20 +35,6 @@ import java.util.*;
  * catch-up on chunk load and persistence in state.yml.
  */
 public final class FaunaModule implements Listener, EcoModule {
-    private static final class Animal {
-        double satiety = 0.6, hydration = 0.6, vigor = 0.2, saturation = 0.0;
-        long lastDay;
-        long waterChecked;
-        boolean hasWater;
-        String pen;
-        double appetite = 0.65;
-        boolean vigorPing;
-        double px, pz;
-        String variant = "temperate";
-        double vApt = 1.0;
-        boolean greedy;
-        long region = Long.MIN_VALUE;
-    }
     private static final Set<EntityType> MANAGED = EnumSet.of(
             EntityType.PIG, EntityType.COW, EntityType.SHEEP, EntityType.CHICKEN, EntityType.RABBIT,
             EntityType.HORSE, EntityType.DONKEY, EntityType.MULE, EntityType.HOGLIN);
@@ -58,23 +44,16 @@ public final class FaunaModule implements Listener, EcoModule {
     private static final TagKey<Biome> TAG_COLD =
             TagKey.create(RegistryKey.BIOME, "minecraft:spawns_cold_variant_farm_animals");
 
-    private final Map<UUID, Animal> animals = new HashMap<>();
+    private final Map<UUID, FaunaAnimal> animals = new HashMap<>();
     private final Set<String> pens = new HashSet<>();
     private final Set<Long> seeded = new HashSet<>();
     private final Map<String, Long> penLastBreed = new HashMap<>();
     private final Queue<LivingEntity> catchupQueue = new ArrayDeque<>();
     private final Random rng = new Random();
-    private long dayMillis, respawnMs, lastSpawn = 0, lastWantDay = -1, simBaseDay = 0, simOffset = 0, daySeconds = 20;
-    private int k = 20, maxCatchDays = 30, catchupPerTick = 50, penMax = 12;
-    private int maxPerChunk = 8;
-    private boolean deathEnabled = false;
-    private double deathDamage = 4.0;
-    private double penBreedChance = 0.04;
-    private double minFat = 0.5, costFat = 0.3, waterRadius = 8;
-    private long waterTtlMs = 60000;
+    private long lastSpawn = 0, lastWantDay = -1, simBaseDay = 0, simOffset = 0;
     private long fillOk = 0, fillFail = 0, eatSkip = 0, eatNoStock = 0, mealsTotal = 0;
-    private boolean waterLineOfSight = false;
-    private boolean requiresFat = true, ticking = true;
+    private boolean ticking = true;
+    private FaunaSettings settings;
     private final JavaPlugin plugin;
     private final BiomeService biomeCore;
     private World world;
@@ -89,23 +68,7 @@ public final class FaunaModule implements Listener, EcoModule {
 
     @Override
     public void enable() {
-        daySeconds = Math.max(1, plugin.getConfig().getLong("day-seconds", 20));
-        dayMillis = daySeconds * 1000L;
-        respawnMs = plugin.getConfig().getLong("respawn-seconds", 90) * 1000L;
-        k = plugin.getConfig().getInt("k", 20);
-        requiresFat = plugin.getConfig().getBoolean("breeding.requires-fat", true);
-        minFat = plugin.getConfig().getDouble("breeding.min-vigor", plugin.getConfig().getDouble("breeding.min-fat", 0.5));
-        costFat = plugin.getConfig().getDouble("breeding.cost-vigor", plugin.getConfig().getDouble("breeding.cost-fat", 0.3));
-        maxCatchDays = plugin.getConfig().getInt("catchup.max-days", 30);
-        maxPerChunk = plugin.getConfig().getInt("spawn.max-per-chunk", 8);
-        deathEnabled = plugin.getConfig().getBoolean("death.enabled", false);
-        deathDamage = plugin.getConfig().getDouble("death.damage", 4.0);
-        catchupPerTick = plugin.getConfig().getInt("catchup.per-tick", 50);
-        penMax = plugin.getConfig().getInt("pen.max-animals", 12);
-        penBreedChance = plugin.getConfig().getDouble("pen.breed-chance", 0.04);
-        waterRadius = plugin.getConfig().getDouble("water.radius", 8);
-        waterTtlMs = Math.max(1000, plugin.getConfig().getLong("water.interval-seconds", 60) * 1000L);
-        waterLineOfSight = plugin.getConfig().getBoolean("water.line-of-sight", false);
+        settings = FaunaSettings.from(plugin.getConfig());
         world = plugin.getServer().getWorlds().get(0);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         loadState();
@@ -113,7 +76,7 @@ public final class FaunaModule implements Listener, EcoModule {
         new BukkitRunnable() { @Override public void run() { tick(); } }.runTaskTimer(plugin, 20L, 20L);
         new BukkitRunnable() { @Override public void run() { saveState(); } }.runTaskTimer(plugin, 600L, 600L);
         new BukkitRunnable() { @Override public void run() { drainCatchup(); } }.runTaskTimer(plugin, 1L, 1L);
-        plugin.getLogger().info("Fauna v4: K=" + k + " day=" + dayMillis + "ms catchup=" + maxCatchDays + "d");
+        plugin.getLogger().info("Fauna v4: K=" + settings.k + " day=" + settings.dayMillis + "ms catchup=" + settings.maxCatchDays + "d");
     }
 
     @Override
@@ -121,7 +84,7 @@ public final class FaunaModule implements Listener, EcoModule {
         saveState();
     }
 
-    private long nowDay() { return simBaseDay + (FionaServices.clock().ticks() + simOffset) / (20L * daySeconds); }
+    private long nowDay() { return simBaseDay + (FionaServices.clock().ticks() + simOffset) / (20L * settings.daySeconds); }
 
     private String nativeVariant(Location loc) {
         Biome biome = loc.getWorld().getBiome(loc);
@@ -148,8 +111,8 @@ public final class FaunaModule implements Listener, EcoModule {
         };
     }
 
-    private Animal newAnimal() {
-        Animal a = new Animal();
+    private FaunaAnimal newAnimal() {
+        FaunaAnimal a = new FaunaAnimal();
         a.lastDay = nowDay();
         a.appetite = 0.50 + rng.nextDouble() * 0.30;   // 0,50 a 0,80
         a.greedy = rng.nextDouble() < 0.20;            // 20% gulosos
@@ -183,9 +146,9 @@ public final class FaunaModule implements Listener, EcoModule {
         boolean advanced = false;
         for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
             if (!isManaged(e.getType())) continue;
-            Animal a = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
+            FaunaAnimal a = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
             long ms = System.currentTimeMillis();
-            if (ms - a.waterChecked > waterTtlMs) { a.hasWater = checkWater(e); a.waterChecked = ms; }
+            if (ms - a.waterChecked > settings.waterTtlMs) { a.hasWater = checkWater(e); a.waterChecked = ms; }
             a.variant = variantOf(e);
             if (a.pen == null) a.pen = nearestPen(e);
             else {
@@ -206,12 +169,12 @@ public final class FaunaModule implements Listener, EcoModule {
                     : 1.0;
             long days = day - a.lastDay;
             if (days <= 0) continue;
-            if (days > maxCatchDays) days = maxCatchDays;
+            if (days > settings.maxCatchDays) days = settings.maxCatchDays;
             for (long i = 0; i < days; i++) advanceDay(a);
             a.lastDay = day;
             advanced = true;
-            if (deathEnabled && a.vigor <= 0.2) {
-                e.damage(deathDamage);
+            if (settings.deathEnabled && a.vigor <= 0.2) {
+                e.damage(settings.deathDamage);
                 log("{\"ev\":\"neglect_death\",\"type\":\"" + e.getType() + "\"}");
             }
             if (a.vigorPing) {
@@ -258,14 +221,14 @@ public final class FaunaModule implements Listener, EcoModule {
                 Set<UUID> loadedIds = new HashSet<>();
                 for (Entity ent : penLoc.getWorld().getNearbyEntities(penLoc, 16, 8, 16))
                     if (ent instanceof LivingEntity le) loadedIds.add(le.getUniqueId());
-                for (Map.Entry<UUID, Animal> en : animals.entrySet()) {
+                for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet()) {
                     if (pen.equals(en.getValue().pen) && !loadedIds.contains(en.getKey())) herdCount++;
                 }
-                for (Map.Entry<UUID, Animal> en : animals.entrySet()) {
+                for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet()) {
                     if (!pen.equals(en.getValue().pen)) continue;
                     if (en.getValue().vigor >= 0.6) fat.add(en.getKey());
                 }
-                if (herdCount >= penMax) continue;
+                if (herdCount >= settings.penMax) continue;
                 int pairs = fat.size() / 2;
                 if (pairs <= 0) continue;
                 double vApt = 1.0;
@@ -274,13 +237,13 @@ public final class FaunaModule implements Listener, EcoModule {
                     String bestVariant = nativeVariant(penLoc);
                     vApt = biomeCore.aptitude("fauna", penBiome, "minecraft:pig", bestVariant);
                 }
-                if (rng.nextDouble() >= pairs * penBreedChance * vApt) continue;
+                if (rng.nextDouble() >= pairs * settings.penBreedChance * vApt) continue;
                 fat.sort((x, y) -> Double.compare(animals.get(y).vigor, animals.get(x).vigor));
-                Animal p1 = animals.get(fat.get(0)), p2 = animals.get(fat.get(1));
+                FaunaAnimal p1 = animals.get(fat.get(0)), p2 = animals.get(fat.get(1));
                 p1.vigor = Math.max(0.2, p1.vigor - 0.3);
                 p2.vigor = Math.max(0.2, p2.vigor - 0.3);
                 Entity baby = penLoc.getWorld().spawnEntity(penLoc.clone().add(rng.nextDouble() * 2 - 1, 1, rng.nextDouble() * 2 - 1), EntityType.PIG);
-                Animal na = newAnimal();
+                FaunaAnimal na = newAnimal();
                 animals.put(baby.getUniqueId(), na);
                 na.pen = pen;
                 na.region = regionKey(baby.getLocation());
@@ -289,7 +252,7 @@ public final class FaunaModule implements Listener, EcoModule {
         }
     }
 
-    private void advanceDay(Animal a) {
+    private void advanceDay(FaunaAnimal a) {
         a.satiety = Math.max(0, a.satiety - 0.2);
         a.hydration = Math.max(0, a.hydration - 0.2);
         a.saturation = Math.max(0, a.saturation - 0.1);
@@ -312,7 +275,7 @@ public final class FaunaModule implements Listener, EcoModule {
         } else a.vigor = Math.max(0.2, a.vigor - 0.04);
     }
 
-    private boolean consumeMeal(Animal a) {
+    private boolean consumeMeal(FaunaAnimal a) {
         if (a.pen == null) return false;
         Location penLoc = str2loc(a.pen);
         if (penLoc == null) return false;
@@ -339,7 +302,7 @@ public final class FaunaModule implements Listener, EcoModule {
 
     private boolean checkWater(LivingEntity e) {
         Location eye = e.getEyeLocation();
-        int r = (int) Math.ceil(waterRadius);
+        int r = (int) Math.ceil(settings.waterRadius);
         for (int dx = -r; dx <= r; dx++)
             for (int dy = -2; dy <= 2; dy++)
                 for (int dz = -r; dz <= r; dz++) {
@@ -348,10 +311,10 @@ public final class FaunaModule implements Listener, EcoModule {
                     Block b = l.getBlock();
                     if (b.getType() != Material.WATER) continue;
                     if (b.getRelative(BlockFace.UP).getType().isSolid()) continue;
-                    if (!waterLineOfSight) return true;
+                    if (!settings.waterLineOfSight) return true;
                     Vector dir = b.getLocation().add(0.5, 0.5, 0.5).toVector().subtract(eye.toVector());
                     double dist = dir.length();
-                    if (dist > waterRadius) continue;
+                    if (dist > settings.waterRadius) continue;
                     RayTraceResult res = e.getWorld().rayTraceBlocks(eye, dir.normalize(), dist,
                             FluidCollisionMode.SOURCE_ONLY, false);
                     if (res == null || res.getHitBlock() == null) return true;
@@ -365,14 +328,14 @@ public final class FaunaModule implements Listener, EcoModule {
         long key = regionKey(refLocation());
         if (!seeded.contains(key)) {
             seeded.add(key);
-            for (int i = 0; i < k; i++) spawnIn(key);
+            for (int i = 0; i < settings.k; i++) spawnIn(key);
             lastSpawn = System.currentTimeMillis();
-            log("{\"ev\":\"seed\",\"region\":" + key + ",\"k\":" + k + "}");
+            log("{\"ev\":\"seed\",\"region\":" + key + ",\"k\":" + settings.k + "}");
             return;
         }
         long now = System.currentTimeMillis();
-        if (now - lastSpawn < respawnMs) return;
-        if (countIn(key) >= k) return;
+        if (now - lastSpawn < settings.respawnMs) return;
+        if (countIn(key) >= settings.k) return;
         spawnIn(key);
         lastSpawn = now;
     }
@@ -393,7 +356,7 @@ public final class FaunaModule implements Listener, EcoModule {
             loaded.add(e.getUniqueId());
             if (w.equals(world) && regionKey(e.getLocation()) == key) n++;
         }
-        for (Map.Entry<UUID, Animal> en : animals.entrySet())
+        for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet())
             if (en.getValue().pen != null && en.getValue().region == key && !loaded.contains(en.getKey())) n++;
         return n;
     }
@@ -414,10 +377,10 @@ public final class FaunaModule implements Listener, EcoModule {
             if (apt > 0) allowed.add(t);
         }
         if (allowed.isEmpty()) return;   // biome without native fauna
-        if (chunkCount(spawnLoc) >= maxPerChunk) return;
+        if (chunkCount(spawnLoc) >= settings.maxPerChunk) return;
         EntityType type = allowed.get(rng.nextInt(allowed.size()));
         Entity spawned = world.spawnEntity(spawnLoc, type);
-        Animal na = newAnimal();
+        FaunaAnimal na = newAnimal();
         na.variant = nativeV;
         applyVariant(spawned, nativeV);
         animals.put(spawned.getUniqueId(), na);
@@ -448,7 +411,7 @@ public final class FaunaModule implements Listener, EcoModule {
     public void onPlayerMove(org.bukkit.event.player.PlayerMoveEvent e) {
         org.bukkit.entity.Entity vehicle = e.getPlayer().getVehicle();
         if (!(vehicle instanceof org.bukkit.entity.Horse horse)) return;
-        Animal a = animals.computeIfAbsent(horse.getUniqueId(), key -> newAnimal());
+        FaunaAnimal a = animals.computeIfAbsent(horse.getUniqueId(), key -> newAnimal());
         double dx = e.getTo().getX() - e.getFrom().getX();
         double dz = e.getTo().getZ() - e.getFrom().getZ();
         boolean moving = Math.hypot(dx, dz) > 0.02;
@@ -469,7 +432,7 @@ public final class FaunaModule implements Listener, EcoModule {
     public void onMilk(PlayerInteractEntityEvent e) {
         if (e.getRightClicked().getType() != EntityType.COW) return;
         if (e.getPlayer().getInventory().getItemInMainHand().getType() != Material.BUCKET) return;
-        Animal a = animals.computeIfAbsent(e.getRightClicked().getUniqueId(), key -> newAnimal());
+        FaunaAnimal a = animals.computeIfAbsent(e.getRightClicked().getUniqueId(), key -> newAnimal());
         if (a.vigor < 0.30) {
             e.setCancelled(true);
             e.getPlayer().sendActionBar(Component.text("Weak cow: no milk."));
@@ -480,7 +443,7 @@ public final class FaunaModule implements Listener, EcoModule {
     @EventHandler
     public void onShear(org.bukkit.event.player.PlayerShearEntityEvent e) {
         if (e.getEntity().getType() != EntityType.SHEEP) return;
-        Animal a = animals.computeIfAbsent(e.getEntity().getUniqueId(), key -> newAnimal());
+        FaunaAnimal a = animals.computeIfAbsent(e.getEntity().getUniqueId(), key -> newAnimal());
         if (a.vigor < 0.30) {
             e.setCancelled(true);
             e.getPlayer().sendActionBar(Component.text("Weak sheep: not enough wool."));
@@ -499,7 +462,7 @@ public final class FaunaModule implements Listener, EcoModule {
     @EventHandler
     public void onDeath(EntityDeathEvent e) {
         if (!isManaged(e.getEntityType())) return;
-        Animal a = animals.remove(e.getEntity().getUniqueId());
+        FaunaAnimal a = animals.remove(e.getEntity().getUniqueId());
         if (a == null) return;
         int farmed = (int) Math.round((12 + rng.nextInt(7)) * a.vigor * a.vigor);
         int meat = Math.max(rng.nextInt(3) + 1, farmed);
@@ -521,14 +484,14 @@ public final class FaunaModule implements Listener, EcoModule {
 
     @EventHandler
     public void onBreed(EntityBreedEvent e) {
-        if (!requiresFat || !isManaged(e.getEntityType())) return;
-        Animal a = animals.computeIfAbsent(e.getMother().getUniqueId(), key -> newAnimal());
-        Animal b = animals.computeIfAbsent(e.getFather().getUniqueId(), key -> newAnimal());
+        if (!settings.requiresFat || !isManaged(e.getEntityType())) return;
+        FaunaAnimal a = animals.computeIfAbsent(e.getMother().getUniqueId(), key -> newAnimal());
+        FaunaAnimal b = animals.computeIfAbsent(e.getFather().getUniqueId(), key -> newAnimal());
         double apt = biomeCore.loaded("fauna")
                 ? biomeCore.aptitude("fauna", e.getEntity().getLocation().getWorld().getBiome(e.getEntity().getLocation()),
                     "minecraft:" + e.getEntityType().getKey().getKey(), variantOf((LivingEntity) e.getMother()))
                 : 1.0;
-        if (Math.min(a.vigor, b.vigor) < minFat) {
+        if (Math.min(a.vigor, b.vigor) < settings.minFat) {
             e.setCancelled(true);
             if (e.getBreeder() instanceof Player p) p.sendActionBar(Component.text("Too thin to breed."));
             log("{\"ev\":\"breed_blocked\",\"reason\":\"fat\"}");
@@ -540,9 +503,9 @@ public final class FaunaModule implements Listener, EcoModule {
             log("{\"ev\":\"breed_blocked\",\"reason\":\"bioma\",\"apt\":" + apt + "}");
             return;
         }
-        a.vigor = Math.max(0.2, a.vigor - costFat);
-        b.vigor = Math.max(0.2, b.vigor - costFat);
-        Animal baby = newAnimal();
+        a.vigor = Math.max(0.2, a.vigor - settings.costFat);
+        b.vigor = Math.max(0.2, b.vigor - settings.costFat);
+        FaunaAnimal baby = newAnimal();
         baby.variant = nativeVariant(e.getEntity().getLocation());
         animals.put(e.getEntity().getUniqueId(), baby);
         for (Entity parent : new Entity[]{e.getMother(), e.getFather()})
@@ -556,7 +519,7 @@ public final class FaunaModule implements Listener, EcoModule {
         if (!isManaged(e.getRightClicked().getType())) return;
         ItemStack hand = e.getPlayer().getInventory().getItemInMainHand();
         if (hand.getType() != Material.WHEAT) return;
-        Animal a = animals.computeIfAbsent(e.getRightClicked().getUniqueId(), key -> newAnimal());
+        FaunaAnimal a = animals.computeIfAbsent(e.getRightClicked().getUniqueId(), key -> newAnimal());
         if (a.satiety >= 0.5) {
             e.getPlayer().sendActionBar(Component.text("Not hungry."));
             return;
@@ -611,15 +574,15 @@ public final class FaunaModule implements Listener, EcoModule {
     private void drainCatchup() {
         boolean advanced = false;
         long day = nowDay();
-        for (int i = 0; i < catchupPerTick && !catchupQueue.isEmpty(); i++) {
+        for (int i = 0; i < settings.catchupPerTick && !catchupQueue.isEmpty(); i++) {
             LivingEntity le = catchupQueue.poll();
             if (le == null || !le.isValid()) continue;
-            Animal a = animals.get(le.getUniqueId());
+            FaunaAnimal a = animals.get(le.getUniqueId());
             if (a == null) continue;
             a.px = le.getLocation().getX(); a.pz = le.getLocation().getZ();
             long days = day - a.lastDay;
             if (days <= 0) continue;
-            if (days > maxCatchDays) days = maxCatchDays;
+            if (days > settings.maxCatchDays) days = settings.maxCatchDays;
             a.hasWater = checkWater(le);
             if (a.pen == null) a.pen = nearestPen(le);
             if (a.pen != null) le.setPersistent(true);
@@ -643,7 +606,7 @@ public final class FaunaModule implements Listener, EcoModule {
         for (String id : y.getKeys(false)) {
             if (id.equals("day") || id.equals("pens")) continue;
             String base = id;
-            Animal a = new Animal();
+            FaunaAnimal a = new FaunaAnimal();
             a.satiety = y.getDouble(base + ".food", 0.6);
             a.hydration = y.getDouble(base + ".water", 0.6);
             a.vigor = y.getDouble(base + ".vigor", y.getDouble(base + ".fat", 0.2));
@@ -659,9 +622,9 @@ public final class FaunaModule implements Listener, EcoModule {
     private void saveState() {
         YamlConfiguration y = new YamlConfiguration();
         y.set("day", nowDay());
-        for (Map.Entry<UUID, Animal> en : animals.entrySet()) {
+        for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet()) {
             String b = en.getKey().toString();
-            Animal a = en.getValue();
+            FaunaAnimal a = en.getValue();
             y.set(b + ".food", a.satiety);
             y.set(b + ".water", a.hydration);
             y.set(b + ".vigor", a.vigor);
@@ -688,16 +651,16 @@ public final class FaunaModule implements Listener, EcoModule {
             }
             case "age" -> {
                 long d = a.length > 1 ? Long.parseLong(a[1]) : 3;
-                for (Animal an : animals.values()) an.lastDay = nowDay() - d;
+                for (FaunaAnimal an : animals.values()) an.lastDay = nowDay() - d;
                 s.sendMessage("idade ajustada em " + d + " dias");
             }
             case "catchup" -> {
                 long day = nowDay();
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
                     if (!isManaged(e.getType())) continue;
-                    Animal an = animals.get(e.getUniqueId());
+                    FaunaAnimal an = animals.get(e.getUniqueId());
                     if (an == null) continue;
-                    long days = Math.min(maxCatchDays, day - an.lastDay);
+                    long days = Math.min(settings.maxCatchDays, day - an.lastDay);
                     an.hasWater = checkWater(e);
                     if (an.pen == null) an.pen = nearestPen(e);
                     for (long i = 0; i < days; i++) advanceDay(an);
@@ -713,7 +676,7 @@ public final class FaunaModule implements Listener, EcoModule {
                 int n = 0;
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities())
                     if (isManaged(e.getType())) {
-                        Animal an = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
+                        FaunaAnimal an = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
                         an.variant = v;
                         applyVariant(e, v);
                         n++;
@@ -723,7 +686,7 @@ public final class FaunaModule implements Listener, EcoModule {
             case "list" -> {
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
                     if (!isManaged(e.getType())) continue;
-                    Animal an = animals.get(e.getUniqueId());
+                    FaunaAnimal an = animals.get(e.getUniqueId());
                     String info = an == null ? "no state"
                             : String.format("vigor=%.2f sat=%.2f hyd=%.2f satur=%.2f pen=%s hw=%s var=%s lastDay=%d",
                             an.vigor, an.satiety, an.hydration, an.saturation, an.pen != null, an.hasWater,
@@ -733,10 +696,10 @@ public final class FaunaModule implements Listener, EcoModule {
             }
             case "fastforward" -> {
                 long d = Math.max(1, Long.parseLong(a[1]));
-                simOffset += d * 20L * daySeconds;
+                simOffset += d * 20L * settings.daySeconds;
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
                     if (!isManaged(e.getType())) continue;
-                    Animal an = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
+                    FaunaAnimal an = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
                     if (an.pen == null) an.pen = nearestPen(e);
                     if (an.pen != null) e.setPersistent(true);
                     an.region = regionKey(e.getLocation());
@@ -745,7 +708,7 @@ public final class FaunaModule implements Listener, EcoModule {
                             ? biomeCore.aptitude("fauna", e.getWorld().getBiome(e.getLocation()),
                                 "minecraft:" + e.getType().getKey().getKey(), an.variant)
                             : 1.0;
-                    long days = Math.min(maxCatchDays, nowDay() - an.lastDay);
+                    long days = Math.min(settings.maxCatchDays, nowDay() - an.lastDay);
                     if (days <= 0) continue;
                     an.hasWater = checkWater(e);
                     for (long i = 0; i < days; i++) advanceDay(an);
@@ -767,10 +730,10 @@ public final class FaunaModule implements Listener, EcoModule {
                 long key = regionKey(refLocation());
                 int before = countIn(key);
                 UUID fake = UUID.randomUUID();
-                Animal fakeAnimal = new Animal();
-                fakeAnimal.pen = "world:0:-61:0";
-                fakeAnimal.region = key;
-                animals.put(fake, fakeAnimal);
+                FaunaAnimal fakeFaunaAnimal = new FaunaAnimal();
+                fakeFaunaAnimal.pen = "world:0:-61:0";
+                fakeFaunaAnimal.region = key;
+                animals.put(fake, fakeFaunaAnimal);
                 int after = countIn(key);
                 animals.remove(fake);
                 s.sendMessage("counttest: antes=" + before + " depois=" + after + " (esperado +1)");
@@ -785,7 +748,7 @@ public final class FaunaModule implements Listener, EcoModule {
                     if (w.equals(world) && regionKey(e.getLocation()) == key) n++;
                 }
                 int persisted = 0;
-                for (Map.Entry<UUID, Animal> en : animals.entrySet())
+                for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet())
                     if (en.getValue().pen != null && en.getValue().region == key && !loaded.contains(en.getKey())) persisted++;
                 s.sendMessage("regiao=" + key + " total=" + (n + persisted) + " carregados=" + n + " persistidos=" + persisted);
             }
