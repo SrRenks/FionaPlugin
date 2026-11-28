@@ -3,7 +3,7 @@ import org.bukkit.block.Block;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
-import org.bukkit.event.block.BlockGrowEvent;
+import org.bukkit.event.world.StructureGrowEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
@@ -14,7 +14,7 @@ import java.util.Set;
 /**
  * Sprout: forest regrowth filter. Every sapling growth attempt goes through a
  * roll whose chance rises with the biome aptitude from BiomeCore. The module
- * works only on BlockGrowEvent, no per-tick sweep.
+ * works only on StructureGrowEvent, no per-tick sweep.
  */
 public final class SproutModule implements EcoModule, Listener {
     private static final Set<Material> SAPLINGS = EnumSet.of(
@@ -77,9 +77,9 @@ public final class SproutModule implements EcoModule, Listener {
     }
 
     @EventHandler
-    public void onGrow(BlockGrowEvent event) {
+    public void onTreeGrow(StructureGrowEvent event) {
         if (!enabled) return;
-        Block bloco = event.getBlock();
+        Block bloco = event.getLocation().getBlock();
         Material tipo = bloco.getType();
         if (!SAPLINGS.contains(tipo)) return;
         double apt = core != null && core.loaded("sprout")
