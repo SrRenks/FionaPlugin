@@ -57,7 +57,6 @@ public final class DecayModule implements EcoModule, Listener {
     private double decorativeProtection = 0.15;
     private double junkMultiplier = 2.0;
     private double repairPerClay = 0.2;
-    private int chunkBudget = 4;
     private String redstoneMode = "protect";
     private boolean entitiesEnabled = true;
     private double crackLevelDamage = 0.1;
@@ -73,12 +72,14 @@ public final class DecayModule implements EcoModule, Listener {
     private static final int PISTON_BUDGET = 200;
     private final java.util.Random rng = new java.util.Random();
     private final SweepEngine engine;
+    private final ChunkDebtQueue chunkQueue;
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
         this.engine = new SweepEngine(
                 new SweepEngine.Wiring(plugin.getServer(), registered, structures, core, counters, rng),
                 sweepSettings(), new ModuleHooks());
+        this.chunkQueue = new ChunkDebtQueue(plugin.getServer(), registered, engine);
     }
 
     /** Flat config snapshot for the sweep; rebuilt when {@code enable()} reads the file. */
@@ -122,7 +123,7 @@ public final class DecayModule implements EcoModule, Listener {
         signalTtlTicks = Math.max(0L, cfg.getLong("decay.signal-ttl-seconds", 300L) * 20L);
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.2);
-        chunkBudget = Math.max(0, cfg.getInt("decay.chunks-per-sweep", 4));
+        chunkQueue.configure(cfg.getInt("decay.chunks-per-sweep", 4));
         redstoneMode = cfg.getString("decay.redstone", "protect");
         entitiesEnabled = cfg.getBoolean("decay.entities", true);
         crackLevelDamage = Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1));
@@ -407,39 +408,8 @@ public final class DecayModule implements EcoModule, Listener {
         if (registered.isEmpty()) return;
         long now = nowTicks();
         engine.sweep(now);
-        processChunkQueue(now);
+        chunkQueue.process(now);
     }
-
-    /** Loads a few chunks with tracked blocks, settles their debt and unloads them. */
-    private void processChunkQueue(long now) {
-        if (chunkBudget <= 0) return;
-        Map<String, java.util.List<String>> byChunk = new java.util.HashMap<>();
-        for (Map.Entry<String, Strain> e : registered.entrySet()) {
-            Strain s = e.getValue();
-            String ck = s.world + ':' + (s.x >> 4) + ':' + (s.z >> 4);
-            byChunk.computeIfAbsent(ck, x -> new java.util.ArrayList<>()).add(e.getKey());
-        }
-        int budget = chunkBudget;
-        for (Map.Entry<String, java.util.List<String>> e : byChunk.entrySet()) {
-            if (budget <= 0) break;
-            String[] parts = e.getKey().split(":");
-            World w = plugin.getServer().getWorld(parts[0]);
-            if (w == null) continue;
-            int cx = Integer.parseInt(parts[1]), cz = Integer.parseInt(parts[2]);
-            if (w.isChunkLoaded(cx, cz) || ChunkDebtQueue.playersIn(w, cx, cz)) continue;
-            w.getChunkAt(cx, cz);
-            for (String k : e.getValue()) {
-                Strain s = registered.get(k);
-                if (s == null) continue;
-                Block b = w.getBlockAt(s.x, s.y, s.z);
-                if (b.getType() != s.material) { registered.remove(k); continue; }
-                engine.settle(k, s, b, now);
-            }
-            w.unloadChunk(cx, cz, false);
-            budget--;
-        }
-    }
-
 
     /** Policy for a registered block: redstone exempt, houses structural, decoration cosmetic. */
     public DecayPolicy.Kind policyKind(Block b) {

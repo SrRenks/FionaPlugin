@@ -18,7 +18,7 @@ Split `DecayModule` by responsibility, then run the fast-forward field campaign.
 | 1 | `Strain` and `DecayCounters` | done |
 | 2 | `DecayRegistry` (materials, `key`) | done; the `registered` map stays in the module for now |
 | 3 | `SweepEngine`: `sweep`, `settle`, `breakNow`, `breakChain`, `liveBlock`, `rateAt`, `exposureOf`, `cosmeticWear`, `policyKind` | done |
-| 4 | `ChunkDebtQueue`: `processChunkQueue`, `chunkBudget`, with a settle callback from `SweepEngine` | after 3 |
+| 4 | `ChunkDebtQueue`: `processChunkQueue`, `chunkBudget`, with a settle callback from `SweepEngine` | done |
 | 5 | `HotspotService`: `advanceHotspots`, TTL, ruin entities, particles, repetition | pending |
 | 6 | `CrackOverlay`: `renderCracks` and the network overlay | pending |
 | 7 | `RepairService`: `onRepair`, `repairWorst`, `repairArea`, `crackCleared` | pending |
