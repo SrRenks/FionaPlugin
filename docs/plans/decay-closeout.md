@@ -42,3 +42,18 @@ Pass criteria: no exception in the server log, the counters in `/decay` match th
 ---
 
 [← Back to plans](index.md)
+
+## Fast-forward campaign (field design)
+
+Config for the campaign: `interval-seconds: 1200`, `damage-per-hit: 0.08`, `signal-ttl-seconds: 0`, `chunks-per-sweep: 4`, `house-detection: false`, restart between runs (never `/reload`).
+
+- **S1 unloaded-chunk debt**: import a wall at x=3000 with no player nearby; `simulate 20`; damage on four chunks settles while one stays queued, then the queued one repays its backlog in one hit.
+- **S2 levels and rupture**: import one plank, run `simulate 8` ten times and read `/decay damage`; expect ten ascending levels, a hotspot at 0.25 with `needed=4`, four signals, `RACHADURA`, then one break at damage >= 1.0 and `damage = -1`.
+- **S3 resync**: import a 13x9 wall, `simulate 3`, replace 45 blocks (one stone), `/decay resync 32`; expect `restored=1 pruned=44` and the restored block at 0.0.
+- **S4 wall network**: import a hollow 13x9x3 wall; `simulate 22` then `simulate 11`; every signal sits on the mid-Z plane at a `CrackNetwork.build(13,9,clusterId*131)` cell, `needed=11`, `cracks=0` without a player.
+
+Pass in all scenarios: no exception or WARN in `latest.log`, the counters match the assertions, and the visible crack is connected.
+
+---
+
+[← Back to plans](index.md)
