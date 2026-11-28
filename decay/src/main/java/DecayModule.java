@@ -76,7 +76,7 @@ public final class DecayModule implements EcoModule, Listener {
     private double decorativeProtection = 0.15;
     private double junkMultiplier = 2.0;
     private long cosmeticWear;
-    private double repairPerClay = 0.25;
+    private double repairPerClay = 0.2;
     private int chunkBudget = 4;
     private String redstoneMode = "protect";
     private boolean entitiesEnabled = true;
@@ -133,7 +133,7 @@ public final class DecayModule implements EcoModule, Listener {
         particlesEnabled = cfg.getBoolean("decay.particles", true);
         signalTtlTicks = Math.max(0L, cfg.getLong("decay.signal-ttl-seconds", 300L) * 20L);
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
-        repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
+        repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.2);
         chunkBudget = Math.max(0, cfg.getInt("decay.chunks-per-sweep", 4));
         redstoneMode = cfg.getString("decay.redstone", "protect");
         entitiesEnabled = cfg.getBoolean("decay.entities", true);
@@ -505,7 +505,8 @@ public final class DecayModule implements EcoModule, Listener {
         boolean redstone = touchesRedstone(b);
         String name = b.getType().name();
         if (redstone && DecayPolicy.isRedstoneMasonry(name)) redstone = false;       // block/lamp age
-        if (redstone && c != null && c.logicShare > 0.8) redstone = false;           // solid logic shell ages
+        if (redstone && !"protect".equalsIgnoreCase(redstoneMode)
+                && c != null && c.logicShare > 0.8) redstone = false;                  // shell ages outside protect
         if (redstone && "decay".equalsIgnoreCase(redstoneMode)) redstone = false;
         if (redstone && "ruin-only".equalsIgnoreCase(redstoneMode) && c != null && c.ruin) redstone = false;
         return DecayPolicy.classify(c != null && (c.house || c.wasHouse), redstone, decorativeMode);
@@ -896,6 +897,7 @@ public final class DecayModule implements EcoModule, Listener {
         long sweeps = (long) days * dayMinutes * 60L / Math.max(1, intervalSeconds);
         sweeps = Math.min(sweeps, 10000);
         simulating = true;
+        long savedOffset = localOffset;
         try {
             for (long i = 0; i < sweeps; i++) {
                 sweep();
@@ -904,6 +906,7 @@ public final class DecayModule implements EcoModule, Listener {
             }
         } finally {
             simulating = false;
+            localOffset = savedOffset;
         }
         saveState();
         return "simulated days=" + days + " sweeps=" + sweeps + " " + stats();
