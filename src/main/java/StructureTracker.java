@@ -14,6 +14,8 @@ public final class StructureTracker {
         public final Map<Long, Boolean> blocks = new LinkedHashMap<>();
         public int minX, minY, minZ, maxX, maxY, maxZ;
         public boolean house;
+        public int originalVolume;
+        public boolean ruin;
 
         Cluster(int id, int x, int y, int z) {
             this.id = id;

@@ -48,6 +48,25 @@ public final class DecayPlugin extends JavaPlugin implements CommandExecutor {
             }
             return true;
         }
+        if (args.length == 7 && args[0].equalsIgnoreCase("import")) {
+            try {
+                org.bukkit.World w = sender.getServer().getWorlds().get(0);
+                sender.sendMessage(decay.importArea(w,
+                        Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3]),
+                        Integer.parseInt(args[4]), Integer.parseInt(args[5]), Integer.parseInt(args[6])));
+            } catch (NumberFormatException ex) {
+                sender.sendMessage("usage: /decay import <x1> <y1> <z1> <x2> <y2> <z2>");
+            }
+            return true;
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("simulate")) {
+            try {
+                sender.sendMessage(decay.simulate(Integer.parseInt(args[1]), 20));
+            } catch (NumberFormatException ex) {
+                sender.sendMessage("usage: /decay simulate <days>");
+            }
+            return true;
+        }
         if (args.length == 4 && args[0].equalsIgnoreCase("classify")) {
             try {
                 sender.sendMessage(decay.classifyAt(Integer.parseInt(args[1]),

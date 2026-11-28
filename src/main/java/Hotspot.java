@@ -28,6 +28,7 @@ public final class Hotspot {
     public void addSignal(int x, int y, int z, int type) {
         signals.put(key(x, y, z), type);
         placed++;
+        blockedSpawns = 0;
     }
 
     /** Signal removed by a player hand; returns true when it was a known signal. */

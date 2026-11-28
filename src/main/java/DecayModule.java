@@ -251,6 +251,7 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
     private void classify(StructureTracker.Cluster c, World world) {
+        if (c.originalVolume <= 0) c.originalVolume = c.volume();
         long volume = (long) (c.maxX - c.minX + 1) * (c.maxY - c.minY + 1) * (c.maxZ - c.minZ + 1);
         if (volume > maxHouseVolume) { c.house = false; return; }
         HouseClassifier.Grid grid = (x, y, z) -> structural(world.getBlockAt(x, y, z));
@@ -371,6 +372,7 @@ public final class DecayModule implements EcoModule, Listener {
 
     /** Spawns one warning signal per pass; signals inside and outside alternate. */
     private void advanceHotspots() {
+        refreshRuins();
         World world = plugin.getServer().getWorlds().get(0);
         for (Hotspot h : new java.util.ArrayList<>(hotspots.values())) {
             if (h.cracked() || h.closed()) continue;
@@ -412,6 +414,43 @@ public final class DecayModule implements EcoModule, Listener {
         }
     }
 
+    /** Breaks blocks that lost the block below them, so nothing floats. */
+    private void breakChain(Block broken, int depth) {
+        if (depth > 64) return;
+        for (org.bukkit.block.BlockFace f : new org.bukkit.block.BlockFace[]{
+                org.bukkit.block.BlockFace.UP, org.bukkit.block.BlockFace.NORTH,
+                org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.EAST,
+                org.bukkit.block.BlockFace.WEST}) {
+            Block n = broken.getRelative(f);
+            if (n.getType().isAir()) continue;
+            String nk = key(n.getWorld().getName(), n.getX(), n.getY(), n.getZ());
+            if (!registered.containsKey(nk)) continue;
+            registered.remove(nk);
+            structures.remove(n.getX(), n.getY(), n.getZ());
+            boolean supported = n.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()
+                    || n.getType() == Material.VINE || n.getType() == Material.COBWEB;
+            if (!supported) {
+                Material was = n.getType();
+                n.setType(Material.AIR, false);
+                if (kindOf(was) >= 0) this.broken++;
+                breakChain(n, depth + 1);
+            }
+        }
+    }
+
+    /** Ruin when the cluster lost at least 40% of the volume it had when first classified. */
+    private void refreshRuins() {
+        for (StructureTracker.Cluster c : new java.util.ArrayList<>(structures.clusters().values())) {
+            if (c.ruin) continue;
+            if (c.originalVolume <= 0) { c.originalVolume = c.volume(); continue; }
+            if (c.volume() <= c.originalVolume * 0.6) {
+                c.ruin = true;
+                plugin.getLogger().info("Decay ruin cluster=" + c.id + " volume=" + c.volume()
+                        + "/" + c.originalVolume);
+            }
+        }
+    }
+
     /** Client-side crack overlay for damaged house blocks, refreshed every second. */
     private void renderCracks() {
         int sent = 0;
@@ -436,6 +475,8 @@ public final class DecayModule implements EcoModule, Listener {
         float base = rateAt0(b, kind);
         base *= (float) exposureOf(b);
         boolean house = houseDetection && houseAt(b.getX(), b.getY(), b.getZ());
+        StructureTracker.Cluster cluster = structures.at(b.getX(), b.getY(), b.getZ());
+        if (cluster != null && cluster.ruin) base *= 0.5f;
         if (house) {
             base *= (float) houseProtection;
         } else {
@@ -499,14 +540,54 @@ public final class DecayModule implements EcoModule, Listener {
 
     /** Tries to break; if another plugin cancels, keeps the debt capped at 1.0. */
     private void breakNow(String key, Strain s, Block b, float rate) {
+        breakChain(b, 0);
         if (!b.breakNaturally()) {
             if (s.damage > 1.0) s.damage = 1.0;   // no infinite debt
             return;
         }
         registered.remove(key);
+        structures.remove(s.x, s.y, s.z);
         broken++;
         plugin.getLogger().info("Decay: quebrou " + key + " (" + s.material
                 + ", rate=" + rate + ") — " + stats());
+    }
+
+    /** Registers every non-air block in the box as if a player had built it. */
+    public String importArea(World world, int x1, int y1, int z1, int x2, int y2, int z2) {
+        int n = 0;
+        int minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+        int minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+        int minZ = Math.min(z1, z2), maxZ = Math.max(z1, z2);
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    Block b = world.getBlockAt(x, y, z);
+                    if (b.getType().isAir()) continue;
+                    int kind = kindOf(b.getType());
+                    if (kind < 0) {
+                        if (!b.getType().isSolid()) continue;
+                        kind = 3;
+                    }
+                    registered.put(key(world.getName(), x, y, z), new Strain(world.getName(), x, y, z, b.getType(), kind));
+                    structures.add(x, y, z);
+                    n++;
+                }
+            }
+        }
+        for (StructureTracker.Cluster c : new java.util.ArrayList<>(structures.clusters().values())) classify(c, world);
+        return "imported=" + n + " clusters=" + structures.clusterCount();
+    }
+
+    /** Fast-forward: runs sweeps as if the given number of in-game days passed. */
+    public String simulate(int days, int dayMinutes) {
+        long sweeps = (long) days * dayMinutes * 60L / Math.max(1, intervalSeconds);
+        sweeps = Math.min(sweeps, 10000);
+        for (long i = 0; i < sweeps; i++) {
+            sweep();
+            advanceHotspots();
+        }
+        saveState();
+        return "simulated days=" + days + " sweeps=" + sweeps + " " + stats();
     }
 
     public String stats() {
@@ -524,9 +605,15 @@ public final class DecayModule implements EcoModule, Listener {
         for (String pre : WOOD_PREFIXES) {
             if (n.startsWith(pre)) { woodName = true; break; }
         }
-        if (!woodName) return -1;
-        for (String suffix : WOOD_SUFFIXES) {
-            if (n.endsWith(suffix)) return WOOD;
+        if (woodName) {
+            for (String suffix : WOOD_SUFFIXES) {
+                if (n.endsWith(suffix)) return WOOD;
+            }
+        }
+        if (n.contains("stone") || n.contains("bricks") || n.contains("terracotta")
+                || n.contains("sandstone") || n.contains("blackstone") || n.contains("basalt")
+                || n.contains("deepslate") || n.equals("cobblestone") || n.equals("mossy_cobblestone")) {
+            return 3;
         }
         return -1;
     }
