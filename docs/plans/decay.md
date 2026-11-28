@@ -9,37 +9,32 @@ review_cycle: "monthly"
 
 # Plan: FionaDecay
 
-## Scope
+## Shipped
 
-Structure decay, hotspots, cracks, repair and integrations.
+| Slice | PR | Result |
+|---|---|---|
+| Chunk debt | #6 | Damage settles from elapsed ServerClock ticks; a bounded queue loads, settles and unloads chunks with tracked blocks; `lastTick` persisted |
+| Crack levels | #7 | 0..1 debt maps to levels 1-10, rupture at 1.0; CoreProtect declared as softdepend |
+| CoreProtect | #8 | `#decay` removals via reflection; `/decay resync` restores changed blocks at zero damage and prunes air |
+| Crack network | #9 | Deterministic 4-connected tessellated lines with branches, levels 1-10, no isolated cell |
 
-## Tasks
+Earlier slices: structure profiles (junk, house, monument, decoration, redstone), hotspot persistence, worst-first clay repair, area repair.
 
-1. Chunk debt: settle damage from elapsed server ticks and a bounded chunk queue so unloaded chunks still decay.
-2. Full crack model: levels 1-10, level 11 ruptures, tessellated branching network, unique source id per block.
-3. Hotspot TTL and repeated hotspots after a crack.
-4. CoreProtect adapter: `#decay` logging and `/decay resync`.
-5. Entities decay only in ruins, dropping their contents.
-6. Claims do not stop decay; chests and containers never break.
-7. Area repair after the visible crack is cleared.
-8. Configurable redstone policy and the long-term ruin decay.
-9. Split `DecayModule` into registry, sweep, hotspots, repair, persistence and commands.
+## Remaining
 
-## Status
+1. **Wire the network into the live cluster.** Map `CrackNetwork.Cell` (x, y) to the cluster plane, store it in the hotspot, spawn signals and render the overlay from the network instead of uniform damage.
+2. **Hotspot TTL and repetition.** Signals expire after `signal-ttl-seconds`; after a rupture a new hotspot opens on another part of the same cluster.
+3. **Entities in ruins.** Item frames, armor stands and paintings decay only in ruins and drop their contents.
+4. **Redstone config.** `decay.redstone: protect | ruin-only | decay`; masonry always decays.
+5. **Module split.** Registry, sweep, hotspots, repair, persistence and commands as separate classes.
+6. **Field tests with fast-forward.** Unloaded-chunk decay, rupture at level 11, resync after rollback, network spread on a 13x9 wall.
 
-- Done earlier: profiles, hotspot persistence, worst-first clay repair.
-- Done now: elapsed-tick damage settlement and a bounded chunk queue that loads, settles and unloads chunks with tracked blocks; pure damage math test.
-- Done: crack-level mapping (0..1 debt -> 10 levels, rupture at 1.0) with a pure test; CoreProtect declared as softdepend.
-- Done: CoreProtect adapter (reflection, `#decay` removals, `/decay resync` for restored/pruned blocks).
-- Done: deterministic 4-connected tessellated network generator with an anti-isolation test.
-- Pending: feed the network into the live cluster/rendering, TTL/repetition, entities in ruin, redstone config, module split.
+## Acceptance for the remaining work
 
-## Acceptance
-
-- A base in an unloaded chunk keeps decaying.
-- A crack never leaves an isolated block and uses several levels.
-- `/decay resync` restores damage to zero after a rollback.
-- `./gradlew :decay:build` green.
+- A base in an unloaded chunk keeps losing damage.
+- A 13x9 wall shows a connected, branching network with levels 1-10 and ruptures one block at level 11.
+- `/decay resync` restores a rolled-back wall with zero damage.
+- `./gradlew :decay:build` and CI stay green.
 
 ---
 
