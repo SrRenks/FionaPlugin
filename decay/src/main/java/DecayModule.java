@@ -79,7 +79,7 @@ public final class DecayModule implements EcoModule, Listener {
     private long particles;
     private boolean particlesEnabled = true;
     private boolean simulating;
-    private long clockTicks;
+    private long localOffset;
     private int pistonBudget;
     private static final int PISTON_BUDGET = 200;
     private final java.util.Random rng = new java.util.Random();
@@ -133,7 +133,6 @@ public final class DecayModule implements EcoModule, Listener {
         }.runTaskTimer(plugin, ticks, ticks);
         crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::renderCracks, 20L, 20L);
         hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::advanceHotspots, 80L, 80L);
-        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> clockTicks += 20L, 20L, 20L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::flushDirty, 100L, 100L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> pistonBudget = 0, 1L, 1L);
         loadState();
@@ -154,7 +153,6 @@ public final class DecayModule implements EcoModule, Listener {
                 y.set(path + ".kind", s.kind);
                 y.set(path + ".damage", s.damage);
             }
-            y.set("clock", clockTicks);
             java.io.File f = new java.io.File(plugin.getDataFolder(), "decay-state.yml");
             f.getParentFile().mkdirs();
             y.save(f);
@@ -169,7 +167,6 @@ public final class DecayModule implements EcoModule, Listener {
         if (!f.isFile()) return;
         try {
             org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
-            clockTicks = y.getLong("clock", 0L);
             org.bukkit.configuration.ConfigurationSection root = y.getConfigurationSection("blocks");
             if (root == null) return;
             for (String k : root.getKeys(false)) {
@@ -478,7 +475,7 @@ public final class DecayModule implements EcoModule, Listener {
                 }
             }
             if (!h.cracked() && h.standing() == 0 && h.dormantUntil() > 0) {
-                if (simulating || clockTicks >= h.dormantUntil()) h.clearDormancy();
+                if (simulating || nowTicks() >= h.dormantUntil()) h.clearDormancy();
                 else continue;
             }
             if (particlesEnabled) {
@@ -691,13 +688,17 @@ public final class DecayModule implements EcoModule, Listener {
             for (long i = 0; i < sweeps; i++) {
                 sweep();
                 advanceHotspots();
-                clockTicks += Math.max(20L, intervalSeconds * 20L);
+                localOffset += Math.max(20L, intervalSeconds * 20L);
             }
         } finally {
             simulating = false;
         }
         saveState();
         return "simulated days=" + days + " sweeps=" + sweeps + " " + stats();
+    }
+
+    private long nowTicks() {
+        return FionaServices.clock().ticks() + localOffset;
     }
 
     public String stats() {

@@ -64,7 +64,7 @@ public final class FaunaModule implements Listener, EcoModule {
     private final Map<String, Long> penLastBreed = new HashMap<>();
     private final Queue<LivingEntity> catchupQueue = new ArrayDeque<>();
     private final Random rng = new Random();
-    private long dayMillis, respawnMs, lastSpawn = 0, lastWantDay = -1, simBaseDay = 0, simTicks = 0, daySeconds = 20;
+    private long dayMillis, respawnMs, lastSpawn = 0, lastWantDay = -1, simBaseDay = 0, simOffset = 0, daySeconds = 20;
     private int k = 20, maxCatchDays = 30, catchupPerTick = 50, penMax = 12;
     private double penBreedChance = 0.04;
     private double minFat = 0.5, costFat = 0.3, waterRadius = 8;
@@ -103,8 +103,7 @@ public final class FaunaModule implements Listener, EcoModule {
         world = plugin.getServer().getWorlds().get(0);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         loadState();
-        simTicks = 0;
-        new BukkitRunnable() { @Override public void run() { simTicks++; } }.runTaskTimer(plugin, 1L, 1L);
+        simOffset = 0;
         new BukkitRunnable() { @Override public void run() { tick(); } }.runTaskTimer(plugin, 20L, 20L);
         new BukkitRunnable() { @Override public void run() { saveState(); } }.runTaskTimer(plugin, 600L, 600L);
         new BukkitRunnable() { @Override public void run() { drainCatchup(); } }.runTaskTimer(plugin, 1L, 1L);
@@ -116,7 +115,7 @@ public final class FaunaModule implements Listener, EcoModule {
         saveState();
     }
 
-    private long nowDay() { return simBaseDay + simTicks / (20L * daySeconds); }
+    private long nowDay() { return simBaseDay + (FionaServices.clock().ticks() + simOffset) / (20L * daySeconds); }
 
     private String nativeVariant(Location loc) {
         Biome biome = loc.getWorld().getBiome(loc);
@@ -715,7 +714,7 @@ public final class FaunaModule implements Listener, EcoModule {
             }
             case "fastforward" -> {
                 long d = Math.max(1, Long.parseLong(a[1]));
-                simTicks += d * 20L * daySeconds;
+                simOffset += d * 20L * daySeconds;
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
                     if (!isManaged(e.getType())) continue;
                     Animal an = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());

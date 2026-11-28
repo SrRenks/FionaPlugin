@@ -39,7 +39,7 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 
 ## Seasons
 
-`SeasonService` lives in `api` with a no-op implementation. The future `seasons` plugin registers a real service; no module depends on it directly.
+`SeasonService` lives in `api` with a no-op implementation. `ServerClock` is persisted in `clock.yml` by core and read through `FionaServices.clock()`; decay and fauna no longer keep local counters. The future `seasons` plugin registers a real service; no module depends on it directly.
 
 ---
 

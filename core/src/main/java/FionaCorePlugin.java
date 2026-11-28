@@ -1,6 +1,8 @@
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import org.bukkit.configuration.file.YamlConfiguration;
+
 import java.io.File;
 
 /** Core: carrega as tabelas de bioma e publica a API no ServicesManager. */
@@ -20,8 +22,31 @@ public final class FionaCorePlugin extends JavaPlugin implements org.bukkit.comm
         getServer().getServicesManager().register(ServerClock.class, clock, this, ServicePriority.Normal);
         getServer().getServicesManager().register(SeasonService.class, new NoopSeasonService(), this, ServicePriority.Normal);
         getServer().getScheduler().runTaskTimer(this, () -> clock.advance(20L), 20L, 20L);
+        loadClock();
+        getServer().getScheduler().runTaskTimer(this, this::saveClock, 6000L, 6000L);
         java.util.Objects.requireNonNull(getCommand("fiona")).setExecutor(this);
         getLogger().info("Core: fauna=" + fauna + " flora=" + flora + " sprout=" + sprout + " decay=" + decay);
+    }
+
+    @Override
+    public void onDisable() {
+        saveClock();
+    }
+
+    private void loadClock() {
+        File f = new File(getDataFolder(), "clock.yml");
+        if (!f.isFile()) return;
+        clock.restore(YamlConfiguration.loadConfiguration(f).getLong("ticks", 0L));
+    }
+
+    private void saveClock() {
+        try {
+            YamlConfiguration y = new YamlConfiguration();
+            y.set("ticks", clock.ticks());
+            y.save(new File(getDataFolder(), "clock.yml"));
+        } catch (Exception ex) {
+            getLogger().warning("clock save failed: " + ex.getMessage());
+        }
     }
 
     @Override
