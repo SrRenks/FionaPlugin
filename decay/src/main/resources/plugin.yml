@@ -3,6 +3,7 @@ version: 0.1
 main: DecayPlugin
 api-version: '1.21'
 depend: [FionaCore]
+softdepend: [CoreProtect]
 commands:
   decay:
     description: Decay stats
