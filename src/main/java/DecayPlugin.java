@@ -26,6 +26,12 @@ public final class DecayPlugin extends JavaPlugin implements CommandExecutor {
         if (decay != null) decay.disable();
     }
 
+    private static boolean isAdmin(String sub) {
+        return sub.equalsIgnoreCase("import") || sub.equalsIgnoreCase("simulate")
+                || sub.equalsIgnoreCase("damage") || sub.equalsIgnoreCase("classify")
+                || sub.equalsIgnoreCase("policy");
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 4 && args[0].equalsIgnoreCase("damage")) {
@@ -46,6 +52,10 @@ public final class DecayPlugin extends JavaPlugin implements CommandExecutor {
             } catch (NumberFormatException ex) {
                 sender.sendMessage("usage: /decay policy <x> <y> <z>");
             }
+            return true;
+        }
+        if (args.length > 0 && isAdmin(args[0]) && !sender.hasPermission("fiona.decay.admin")) {
+            sender.sendMessage("sem permissao: fiona.decay.admin");
             return true;
         }
         if (args.length == 7 && args[0].equalsIgnoreCase("import")) {

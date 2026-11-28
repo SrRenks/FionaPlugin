@@ -41,8 +41,8 @@ public final class DecayModule implements EcoModule, Listener {
     private static final String[] WOOD_SUFFIXES =
             {"_log", "_planks", "_fence", "_stairs", "_slab", "_door", "_trapdoor", "_sign"};
 
-    private static final long DEFAULT_INTERVAL_SECONDS = 60L;
-    private static final double DEFAULT_DAMAGE_PER_HIT = 0.25;
+    private static final long DEFAULT_INTERVAL_SECONDS = 7200L;
+    private static final double DEFAULT_DAMAGE_PER_HIT = 0.02;
     /** Guard rail against absurd config: above one day the tick period overflows. */
     private static final long MAX_INTERVAL_SECONDS = 86_400L;
 
@@ -67,7 +67,7 @@ public final class DecayModule implements EcoModule, Listener {
     private long broken;
     private long cracksSent;
     private long lastSave;
-    private String decorativeMode = "cosmetic";
+    private String decorativeMode = "normal";
     private double cosmeticChance = 0.005;
     private double decorativeProtection = 0.15;
     private double junkMultiplier = 2.0;
@@ -218,7 +218,10 @@ public final class DecayModule implements EcoModule, Listener {
         structures.add(b.getX(), b.getY(), b.getZ());
         maybeClassify(b);
         int kind = kindOf(b.getType());
-        if (kind < 0) return;
+        if (kind < 0) {
+            if (!b.getType().isSolid() || !decaysByDefault(b.getType())) return;
+            kind = 3;
+        }
         String world = b.getWorld().getName();
         registered.put(key(world, b.getX(), b.getY(), b.getZ()),
                 new Strain(world, b.getX(), b.getY(), b.getZ(), b.getType(), kind));
@@ -345,14 +348,7 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
     private static boolean touchesRedstone(Block b) {
-        if (DecayPolicy.isRedstone(b.getType().name())) return true;
-        for (org.bukkit.block.BlockFace f : new org.bukkit.block.BlockFace[]{
-                org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH,
-                org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST,
-                org.bukkit.block.BlockFace.UP, org.bukkit.block.BlockFace.DOWN}) {
-            if (DecayPolicy.isRedstone(b.getRelative(f).getType().name())) return true;
-        }
-        return false;
+        return DecayPolicy.isRedstone(b.getType().name());
     }
 
     /** Cosmetic wear: vines and cobwebs, never destruction. */
@@ -443,11 +439,11 @@ public final class DecayModule implements EcoModule, Listener {
             if (n.getType().isAir()) continue;
             String nk = key(n.getWorld().getName(), n.getX(), n.getY(), n.getZ());
             if (!registered.containsKey(nk)) continue;
-            registered.remove(nk);
-            structures.remove(n.getX(), n.getY(), n.getZ());
             boolean supported = n.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()
                     || n.getType() == Material.VINE || n.getType() == Material.COBWEB;
             if (!supported) {
+                registered.remove(nk);
+                structures.remove(n.getX(), n.getY(), n.getZ());
                 Material was = n.getType();
                 n.setType(Material.AIR, false);
                 if (kindOf(was) >= 0) this.broken++;
@@ -616,6 +612,20 @@ public final class DecayModule implements EcoModule, Listener {
 
     public String stats() {
         return String.format(Locale.ROOT, "registered=%d broken=%d cracks=%d cosmetic=%d repaired=%d particles=%d", registered.size(), broken, cracksSent, cosmeticWear, repaired, particles);
+    }
+
+    /** True for solids that decay under the stone profile when no specific kind applies. */
+    private static boolean decaysByDefault(Material m) {
+        if (!m.isSolid()) return false;
+        String n = m.name();
+        return !(n.contains("CHEST") || n.contains("FURNACE") || n.contains("BARREL")
+                || n.contains("SHULKER") || n.contains("HOPPER") || n.contains("DISPENSER")
+                || n.contains("DROPPER") || n.contains("CAULDRON") || n.contains("BED")
+                || n.contains("BEACON") || n.contains("SPAWNER") || n.contains("COMMAND")
+                || n.contains("BARRIER") || n.contains("STRUCTURE") || n.contains("JIGSAW")
+                || n.endsWith("_SIGN") || n.endsWith("_BANNER") || n.endsWith("_CARPET")
+                || n.contains("FLOWER_POT") || n.endsWith("_BUTTON") || n.endsWith("_PLATE")
+                || n.endsWith("_TORCH") || n.endsWith("_LANTERN") || n.endsWith("_CHAIN"));
     }
 
     /** 0 wood, 1 metal, 2 organic; -1 = does not decay. */

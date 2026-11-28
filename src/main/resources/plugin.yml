@@ -6,3 +6,7 @@ depend: [FionaCore]
 commands:
   decay:
     description: Decay stats
+permissions:
+  fiona.decay.admin:
+    description: Fast-forward, import and inspect decay
+    default: op
