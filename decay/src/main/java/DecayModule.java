@@ -68,14 +68,11 @@ public final class DecayModule implements EcoModule, Listener {
     private boolean enabled;
     private long intervalSeconds = DEFAULT_INTERVAL_SECONDS;
     private double damagePerHit = DEFAULT_DAMAGE_PER_HIT;
-    private long broken;
-    private long cracksSent;
     private long lastSave;
     private String decorativeMode = "normal";
     private double cosmeticChance = 0.005;
     private double decorativeProtection = 0.15;
     private double junkMultiplier = 2.0;
-    private long cosmeticWear;
     private double repairPerClay = 0.2;
     private int chunkBudget = 4;
     private String redstoneMode = "protect";
@@ -84,12 +81,11 @@ public final class DecayModule implements EcoModule, Listener {
     private int repairLevelsPerClay = 2;
     private final Map<Integer, Long> repairCooldown = new java.util.HashMap<>();
     private long maxHouseVolume = 32768L;
-    private long repaired;
-    private long particles;
     private DecayAudit audit;
     private boolean particlesEnabled = true;
     private boolean simulating;
     private long localOffset;
+    private final DecayCounters counters = new DecayCounters();
     private int pistonBudget;
     private static final int PISTON_BUDGET = 200;
     private final java.util.Random rng = new java.util.Random();
@@ -521,7 +517,7 @@ public final class DecayModule implements EcoModule, Listener {
         StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
         int placed = c == null ? 0 : Disrepair.place(b.getWorld(), c, 1, 1);
         if (placed == 0) placed = Disrepair.cosmetic(b.getWorld(), b, rng);
-        if (placed > 0) cosmeticWear++;
+        if (placed > 0) counters.cosmeticWear++;
     }
 
     /** Damage crossing 25% opens a hotspot: special signals warn of the coming crack. */
@@ -571,7 +567,7 @@ public final class DecayModule implements EcoModule, Listener {
             if (particlesEnabled) {
                 StructureTracker.Cluster hc = structures.clusters().get(h.clusterId);
                 double level = (double) h.standing() / Math.max(1, h.needed);
-                particles += HotspotParticles.pulse(world, h, hc != null && hc.ruin, level, rng);
+                counters.particles += HotspotParticles.pulse(world, h, hc != null && hc.ruin, level, rng);
             }
             if (h.standing() >= h.needed) {
                 h.markCracked();
@@ -649,7 +645,7 @@ public final class DecayModule implements EcoModule, Listener {
                 Material was = n.getType();
                 if (audit != null) audit.removal(n.getState());
                 n.setType(Material.AIR, false);
-                if (kindOf(was) >= 0) this.broken++;
+                if (kindOf(was) >= 0) counters.broken++;
                 breakChain(n, depth + 1);
             }
         }
@@ -683,7 +679,7 @@ public final class DecayModule implements EcoModule, Listener {
                 if (p.getLocation().distanceSquared(b.getLocation()) > 4096) continue;
                 p.sendBlockDamage(b.getLocation(), progress, 1_000_000 + s.x * 131 + s.y * 17 + s.z * 7);
                 sent++;
-                cracksSent++;
+                counters.cracksSent++;
             }
         }
         for (Hotspot h : hotspots.values()) {
@@ -699,7 +695,7 @@ public final class DecayModule implements EcoModule, Listener {
                     if (p.getLocation().distanceSquared(b.getLocation()) > 4096) continue;
                     p.sendBlockDamage(b.getLocation(), progress,
                             2_000_000 + h.clusterId * 71 + cell.x() * 13 + cell.y());
-                    cracksSent++;
+                    counters.cracksSent++;
                 }
             }
         }
@@ -798,7 +794,7 @@ public final class DecayModule implements EcoModule, Listener {
                     b.getLocation().add(0.5, 0.5, 0.5), 12, 0.4, 0.4, 0.4, 0);
             b.getWorld().playSound(b.getLocation(), org.bukkit.Sound.ENTITY_ELDER_GUARDIAN_HURT, 1.4f, 0.8f);
         }
-        repaired++;
+        counters.repaired++;
         plugin.getLogger().info("Decay repair at " + b.getX() + "," + b.getY() + "," + b.getZ()
                 + " damage=" + String.format("%.2f", s.damage));
         e.setCancelled(true);
@@ -859,7 +855,7 @@ public final class DecayModule implements EcoModule, Listener {
         }
         registered.remove(key);
         structures.remove(s.x, s.y, s.z);
-        broken++;
+        counters.broken++;
         plugin.getLogger().info("Decay: quebrou " + key + " (" + s.material
                 + ", rate=" + rate + ") — " + stats());
     }
@@ -1005,8 +1001,9 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
     public String stats() {
-        return String.format(Locale.ROOT, "registered=%d broken=%d cracks=%d cosmetic=%d repaired=%d particles=%d", registered.size(), broken, cracksSent, cosmeticWear, repaired, particles);
+        return counters.stats(registered.size());
     }
+
 
     /** True for solids that decay under the stone profile when no specific kind applies. */
     private static boolean decaysByDefault(Material m) {
