@@ -5,9 +5,6 @@ plugins {
 group = 'com.fiona'
 version = '0.1.0'
 
-java {
-    toolchain { languageVersion = JavaLanguageVersion.of(21) }
-}
 
 repositories {
     mavenCentral()
@@ -15,6 +12,7 @@ repositories {
 }
 
 dependencies {
+    compileOnly project(':api')
     compileOnly 'io.papermc.paper:paper-api:26.3.build.263-stable'
 }
 
@@ -24,5 +22,5 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
-    options.release = 21
+    options.release = 25
 }

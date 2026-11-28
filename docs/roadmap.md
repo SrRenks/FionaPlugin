@@ -1,0 +1,27 @@
+---
+title: "Roadmap"
+status: "Published"
+owner: "SrRenks"
+last_updated: "2026-11-28"
+review_cycle: "monthly"
+---
+<!-- type: reference -->
+
+# Roadmap
+
+## Status
+
+- [x] M0 - monorepo scaffold, module split, build and tests.
+- [ ] M1 - Core services: `ServerClock`, `SeasonService`, config, command framework.
+- [ ] M2 - Decay: chunk debt, hotspot persistence, profiles, crack levels.
+- [ ] M3 - Fauna, Flora and Sprout splits; two-bot test; drought per day.
+- [ ] M4 - CoreProtect adapter, CI and docs.
+- [ ] M5 - Seasons plugin.
+
+## Next
+
+M1 starts with `ServerClock` in `api`, consumed by `fauna` and `decay`.
+
+---
+
+[← Back to docs index](index.md)

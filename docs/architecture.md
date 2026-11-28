@@ -1,0 +1,46 @@
+---
+title: "Architecture"
+status: "Published"
+owner: "SrRenks"
+last_updated: "2026-11-28"
+review_cycle: "quarterly"
+---
+<!-- type: explanation -->
+
+# Architecture
+
+Fiona is a set of Paper plugins that share one library. Gameplay logic lives in modules; shared contracts live in `api`.
+
+## Modules
+
+| Module | Responsibility |
+|---|---|
+| `api` | `EcoModule`, `BiomeService` and future services (`ServerClock`, `SeasonService`, `DecayService`) |
+| `core` | plugin runtime, biome data, cache, `/fiona` |
+| `fauna` | animal vigor, saturation, breeding, spawning |
+| `flora` | crop growth, drought, harvest |
+| `sprout` | tree growth filter and forest density |
+| `decay` | structure registry, hotspots, cracks, repair |
+
+## Dependency rules
+
+- `api` depends on Paper API only.
+- `core` depends on `api`.
+- Feature modules depend on `api`, never on `core`.
+- No feature module depends on another feature module.
+
+## Data flow
+
+1. A player places a block; `decay` registers it and updates its cluster.
+2. A periodic sweep adds damage based on biome, exposure, profile and care.
+3. Damage opens a hotspot; signals appear and the player removes them.
+4. The crack network grows; clay repairs it.
+5. `core` publishes biome data and the server clock to every module.
+
+## Seasons
+
+`SeasonService` lives in `api` with a no-op implementation. The future `seasons` plugin registers a real service; no module depends on it directly.
+
+---
+
+[← Back to docs index](index.md)

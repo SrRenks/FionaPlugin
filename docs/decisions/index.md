@@ -1,0 +1,21 @@
+---
+title: "Architecture decisions"
+status: "Published"
+owner: "SrRenks"
+last_updated: "2026-11-28"
+review_cycle: "quarterly"
+---
+<!-- type: reference -->
+
+# Architecture decisions
+
+| # | Title | Status | Date |
+|---|---|---|---|
+| 0001 | Single monorepo for the Fiona suite | accepted | 2026-11-28 |
+| 0002 | Module boundaries and the api library | accepted | 2026-11-28 |
+| 0003 | Crack as a tessellated network with levels | accepted | 2026-11-28 |
+| 0004 | Clay repairs worst blocks first | accepted | 2026-11-28 |
+
+---
+
+[← Back to docs index](../index.md)
