@@ -18,7 +18,7 @@ public final class FaunaPlugin extends JavaPlugin implements CommandExecutor {
         }
         fauna = new FaunaModule(this, service);
         fauna.enable();
-        Objects.requireNonNull(getCommand("ranch")).setExecutor(this);
+        Objects.requireNonNull(getCommand("fauna")).setExecutor(this);
     }
 
     @Override

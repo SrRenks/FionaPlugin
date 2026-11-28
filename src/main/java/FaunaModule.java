@@ -658,10 +658,10 @@ public final class FaunaModule implements Listener, EcoModule {
 
     // ---------- comandos ----------
     public boolean handleCommand(CommandSender s, String[] a) {
-        if (a.length == 0) { s.sendMessage("uso: /ranch status|trough x y z|age <dias>|catchup|save|fat <v>"); return true; }
+        if (a.length == 0) { s.sendMessage("uso: /fauna status|trough x y z|age <dias>|catchup|save|vigor <v>"); return true; }
         switch (a[0]) {
             case "trough" -> {
-                if (a.length < 4) { s.sendMessage("uso: /ranch trough x y z"); return true; }
+                if (a.length < 4) { s.sendMessage("uso: /fauna trough x y z"); return true; }
                 Location loc = new Location(world, Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
                 if (loc.getBlock().getType() != Material.COMPOSTER) { s.sendMessage("not a composter"); return true; }
                 pens.add(locKey(loc));

@@ -4,5 +4,5 @@ main: FaunaPlugin
 api-version: '1.21'
 depend: [FionaCore]
 commands:
-  ranch:
-    description: herd status
+  fauna:
+    description: fauna status
