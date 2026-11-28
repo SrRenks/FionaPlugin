@@ -47,3 +47,5 @@ Earlier slices: structure profiles (junk, house, monument, decoration, redstone)
 - `crackCleared`, `damageAt`, `classifyAt` and load classification still assume the first world.
 - `seenSignals` is never pruned when a signal is lost or expires.
 - The level scale: rupture is `damage >= 1.0`, which `CrackLevels.level` reports as 10; the docs should call it level 11 consistently.
+- `/decay` without arguments reads `args[0]` before the length check and throws `ArrayIndexOutOfBoundsException`; the bare command should print stats.
+- The `core` jar does not bundle the `api` classes, so the feature jars cannot load on a clean server even though the docs say `api` is not a plugin to copy.
