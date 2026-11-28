@@ -23,6 +23,11 @@ Crop growth, drought, harvest and biome aptitude.
 6. Benchmark 1,000 crops in a single tick.
 7. Split the module into growth, drought, harvest and commands.
 
+## Status
+
+- Done: drought now counts server days per 8x8 cell.
+- Pending: crop set, irrigation and greenhouse, harvest/bonemeal tuning, benchmark, module split.
+
 ## Acceptance
 
 - Drought advances once per day per crop.
