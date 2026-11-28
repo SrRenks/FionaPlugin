@@ -78,6 +78,7 @@ public final class DecayModule implements EcoModule, Listener {
     private long particles;
     private boolean particlesEnabled = true;
     private boolean simulating;
+    private long clockTicks;
     private final java.util.Random rng = new java.util.Random();
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
@@ -129,6 +130,7 @@ public final class DecayModule implements EcoModule, Listener {
         }.runTaskTimer(plugin, ticks, ticks);
         crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::renderCracks, 20L, 20L);
         hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::advanceHotspots, 80L, 80L);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> clockTicks += 20L, 20L, 20L);
         loadState();
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
             if (System.currentTimeMillis() - lastSave > 60_000) saveState();
@@ -147,6 +149,7 @@ public final class DecayModule implements EcoModule, Listener {
                 y.set(path + ".kind", s.kind);
                 y.set(path + ".damage", s.damage);
             }
+            y.set("clock", clockTicks);
             java.io.File f = new java.io.File(plugin.getDataFolder(), "decay-state.yml");
             f.getParentFile().mkdirs();
             y.save(f);
@@ -161,6 +164,7 @@ public final class DecayModule implements EcoModule, Listener {
         if (!f.isFile()) return;
         try {
             org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
+            clockTicks = y.getLong("clock", 0L);
             org.bukkit.configuration.ConfigurationSection root = y.getConfigurationSection("blocks");
             if (root == null) return;
             for (String k : root.getKeys(false)) {
@@ -388,7 +392,7 @@ public final class DecayModule implements EcoModule, Listener {
                 }
             }
             if (!h.cracked() && h.standing() == 0 && h.dormantUntil() > 0) {
-                if (simulating || System.currentTimeMillis() >= h.dormantUntil()) h.clearDormancy();
+                if (simulating || clockTicks >= h.dormantUntil()) h.clearDormancy();
                 else continue;
             }
             if (particlesEnabled) {
@@ -601,6 +605,7 @@ public final class DecayModule implements EcoModule, Listener {
             for (long i = 0; i < sweeps; i++) {
                 sweep();
                 advanceHotspots();
+                clockTicks += Math.max(20L, intervalSeconds * 20L);
             }
         } finally {
             simulating = false;

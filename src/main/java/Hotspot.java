@@ -59,7 +59,7 @@ public final class Hotspot {
     public boolean closed() { return closed; }
 
     /** Signals cleared: stay quiet for a while before warning again. */
-    public void dormantFor(long millis) { dormantUntil = System.currentTimeMillis() + millis; }
+    public void dormantFor(long untilTick) { dormantUntil = untilTick; }
     public void clearDormancy() { dormantUntil = 0; }
     public long dormantUntil() { return dormantUntil; }
     public void rearm() { dormantUntil = 0; }
