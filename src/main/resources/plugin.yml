@@ -1,0 +1,4 @@
+name: FionaCore
+version: 0.1
+main: FionaCorePlugin
+api-version: '1.21'
