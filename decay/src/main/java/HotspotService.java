@@ -96,6 +96,7 @@ final class HotspotService {
         StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
         Hotspot prior = c == null ? null : hotspots.get(c.id);
         if (prior != null && prior.cracked()) {
+            for (Long k : new ArrayList<>(prior.signals().keySet())) prune(k);
             hotspots.remove(c.id);
             open(s, b);
         }
@@ -131,14 +132,14 @@ final class HotspotService {
             Block b = world.getBlockAt(p[0], p[1], p[2]);
             if (b.getType() != Material.VINE && b.getType() != Material.COBWEB) {
                 h.lostWithoutPlayer(p[0], p[1], p[2]);
-                signalSince.remove(k);
+                prune(k);
                 hooks.info("Decay signal lost without a player at " + p[0] + "," + p[1] + "," + p[2]);
             } else if (signalTtlTicks > 0) {
                 long since = signalSince.computeIfAbsent(k, x -> hooks.nowTicks());
                 if (hooks.nowTicks() - since > signalTtlTicks) {
                     b.setType(Material.AIR, false);
                     h.lostWithoutPlayer(p[0], p[1], p[2]);
-                    signalSince.remove(k);
+                    prune(k);
                     hooks.info("Decay signal expired at " + p[0] + "," + p[1] + "," + p[2]);
                 }
             }
@@ -189,7 +190,7 @@ final class HotspotService {
     boolean removeByPlayer(Player player, Block b) {
         for (Hotspot h : hotspots.values()) {
             if (!h.removeByPlayer(b.getX(), b.getY(), b.getZ())) continue;
-            signalSince.remove(Hotspot.key(b.getX(), b.getY(), b.getZ()));
+            prune(Hotspot.key(b.getX(), b.getY(), b.getZ()));
             if (player != null) {
                 player.sendActionBar(net.kyori.adventure.text.Component.text(
                         "Sinal removido " + h.standing() + "/" + h.needed));
@@ -217,6 +218,13 @@ final class HotspotService {
     /** A signal removed by a piston or explosion counts as lost. */
     void lostSignal(int x, int y, int z) {
         for (Hotspot h : hotspots.values()) h.lostWithoutPlayer(x, y, z);
+        prune(Hotspot.key(x, y, z));
+    }
+
+    /** Drops the bookkeeping of a signal that no longer exists. */
+    private void prune(long key) {
+        seenSignals.remove(key);
+        signalSince.remove(key);
     }
 
     /** In a ruin, item frames, armor stands and paintings drop their contents and vanish. */

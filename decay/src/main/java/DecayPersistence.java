@@ -5,6 +5,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -21,7 +22,7 @@ final class DecayPersistence {
 
     /** Classification and clock stay in the module. */
     interface Hooks {
-        void classify(StructureTracker.Cluster cluster);
+        void classify(StructureTracker.Cluster cluster, String worldName);
 
         long nowTicks();
 
@@ -77,7 +78,15 @@ final class DecayPersistence {
                 registered.put(k, s);
                 structures.add(x, yy, z);
             }
-            for (StructureTracker.Cluster c : structures.clusters().values()) hooks.classify(c);
+            Map<Integer, String> clusterWorlds = new HashMap<>();
+            for (Strain s : registered.values()) {
+                StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
+                if (c != null) clusterWorlds.putIfAbsent(c.id, s.world);
+            }
+            for (StructureTracker.Cluster c : structures.clusters().values()) {
+                String world = clusterWorlds.get(c.id);
+                if (world != null) hooks.classify(c, world);
+            }
             loadHotspots(y);
             hooks.info("Decay: restored " + registered.size() + " blocks, "
                     + structures.clusterCount() + " structures");

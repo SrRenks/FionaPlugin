@@ -42,8 +42,5 @@ Earlier slices: structure profiles (junk, house, monument, decoration, redstone)
 
 ## Known gaps (audit)
 
-- `CrackLevels` is not used by the overlay yet; the renderer still reads raw debt.
-- `disable()` does not cancel every scheduled task (dirty flush, save loop, piston reset).
-- `crackCleared`, `damageAt`, `classifyAt` and load classification still assume the first world.
-- `seenSignals` is never pruned when a signal is lost or expires.
-- The level scale: rupture is `damage >= 1.0`, which `CrackLevels.level` reports as 10; the docs should call it level 11 consistently.
+- `StructureTracker` keys blocks by `x,y,z` only, so the same coordinates in two worlds share one cluster; fixing that needs a world component in the key.
+- Rupture is `damage >= 1.0`; `CrackLevels.RUPTURE` is 11 while `level(1.0)` saturates at 10, so the docs call the breaking step level 11.

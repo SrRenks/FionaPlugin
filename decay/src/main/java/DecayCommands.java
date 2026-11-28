@@ -13,6 +13,11 @@ final class DecayCommands implements CommandExecutor {
         this.decay = decay;
     }
 
+    private static org.bukkit.World world(CommandSender sender) {
+        return sender instanceof org.bukkit.entity.Player p ? p.getWorld()
+                : sender.getServer().getWorlds().get(0);
+    }
+
     private static boolean isAdmin(String sub) {
         return sub.equalsIgnoreCase("import") || sub.equalsIgnoreCase("simulate")
                 || sub.equalsIgnoreCase("damage") || sub.equalsIgnoreCase("classify")
@@ -28,7 +33,8 @@ final class DecayCommands implements CommandExecutor {
         if (args.length == 4 && args[0].equalsIgnoreCase("damage")) {
             try {
                 sender.sendMessage("damage " + args[1] + "," + args[2] + "," + args[3] + " = "
-                        + decay.damageAt(Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3])));
+                        + decay.damageAt(world(sender),
+                        Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3])));
             } catch (NumberFormatException ex) {
                 sender.sendMessage("usage: /decay damage <x> <y> <z>");
             }
@@ -37,7 +43,7 @@ final class DecayCommands implements CommandExecutor {
         if (args.length == 4 && args[0].equalsIgnoreCase("policy")) {
             try {
                 int x = Integer.parseInt(args[1]), y = Integer.parseInt(args[2]), z = Integer.parseInt(args[3]);
-                org.bukkit.block.Block b = sender.getServer().getWorlds().get(0).getBlockAt(x, y, z);
+                org.bukkit.block.Block b = world(sender).getBlockAt(x, y, z);
                 sender.sendMessage("policy " + x + "," + y + "," + z + " = " + decay.policyKind(b)
                         + " material=" + b.getType());
             } catch (NumberFormatException ex) {
@@ -51,8 +57,7 @@ final class DecayCommands implements CommandExecutor {
         }
         if (args.length == 7 && args[0].equalsIgnoreCase("import")) {
             try {
-                org.bukkit.World w = sender.getServer().getWorlds().get(0);
-                sender.sendMessage(decay.importArea(w,
+                sender.sendMessage(decay.importArea(world(sender),
                         Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3]),
                         Integer.parseInt(args[4]), Integer.parseInt(args[5]), Integer.parseInt(args[6])));
             } catch (NumberFormatException ex) {
@@ -81,7 +86,7 @@ final class DecayCommands implements CommandExecutor {
         }
         if (args.length == 4 && args[0].equalsIgnoreCase("classify")) {
             try {
-                sender.sendMessage(decay.classifyAt(Integer.parseInt(args[1]),
+                sender.sendMessage(decay.classifyAt(world(sender), Integer.parseInt(args[1]),
                         Integer.parseInt(args[2]), Integer.parseInt(args[3])));
             } catch (NumberFormatException ex) {
                 sender.sendMessage("usage: /decay classify <x> <y> <z>");
