@@ -440,7 +440,7 @@ public final class DecayModule implements EcoModule, Listener {
             World w = plugin.getServer().getWorld(parts[0]);
             if (w == null) continue;
             int cx = Integer.parseInt(parts[1]), cz = Integer.parseInt(parts[2]);
-            if (w.isChunkLoaded(cx, cz) || playersIn(w, cx, cz)) continue;
+            if (w.isChunkLoaded(cx, cz) || ChunkDebtQueue.playersIn(w, cx, cz)) continue;
             w.getChunkAt(cx, cz);
             for (String k : e.getValue()) {
                 Strain s = registered.get(k);
@@ -454,12 +454,6 @@ public final class DecayModule implements EcoModule, Listener {
         }
     }
 
-    private static boolean playersIn(World w, int cx, int cz) {
-        for (org.bukkit.entity.Player p : w.getPlayers()) {
-            if ((p.getLocation().getBlockX() >> 4) == cx && (p.getLocation().getBlockZ() >> 4) == cz) return true;
-        }
-        return false;
-    }
 
     /** Live block from the registry; pruned when y or material differs, unloaded world just delays. */
     private Block liveBlock(String key, Strain s) {
