@@ -322,21 +322,24 @@ public final class DecayModule implements EcoModule, Listener {
         return "imported=" + n + " clusters=" + structures.clusterCount();
     }
 
-    /** Fast-forward: runs sweeps as if the given number of in-game days passed. */
+    /**
+     * Fast-forward: runs sweeps as if the given number of in-game days passed.
+     * The offset advances before each sweep and is kept afterwards, so repeated
+     * calls add up and a restart resumes at the simulated time.
+     */
     public String simulate(int days, int dayMinutes) {
         long sweeps = (long) days * dayMinutes * 60L / Math.max(1, intervalSeconds);
         sweeps = Math.min(sweeps, 10000);
+        long step = Math.max(20L, intervalSeconds * 20L);
         simulating = true;
-        long savedOffset = localOffset;
         try {
             for (long i = 0; i < sweeps; i++) {
+                localOffset += step;
                 sweep();
                 hotspotService.advance();
-                localOffset += Math.max(20L, intervalSeconds * 20L);
             }
         } finally {
             simulating = false;
-            localOffset = savedOffset;
         }
         persistence.save();
         return "simulated days=" + days + " sweeps=" + sweeps + " " + stats();
@@ -416,6 +419,16 @@ public final class DecayModule implements EcoModule, Listener {
         @Override
         public void refreshRuins() {
             DecayModule.this.refreshRuins();
+        }
+
+        @Override
+        public long simulatedOffset() {
+            return localOffset;
+        }
+
+        @Override
+        public void simulatedOffset(long ticks) {
+            localOffset = Math.max(0L, ticks);
         }
 
         @Override

@@ -25,6 +25,10 @@ final class DecayPersistence {
 
         long nowTicks();
 
+        long simulatedOffset();
+
+        void simulatedOffset(long ticks);
+
         void info(String message);
 
         void warn(String message);
@@ -54,6 +58,7 @@ final class DecayPersistence {
         if (!f.isFile()) return;
         try {
             YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
+            hooks.simulatedOffset(y.getLong("offsetTicks", 0L));
             ConfigurationSection root = y.getConfigurationSection("blocks");
             if (root == null) {
                 loadHotspots(y);
@@ -84,6 +89,7 @@ final class DecayPersistence {
     void save() {
         try {
             YamlConfiguration y = new YamlConfiguration();
+            y.set("offsetTicks", hooks.simulatedOffset());
             for (Strain s : registered.values()) {
                 String path = "blocks." + s.world + ":" + s.x + ":" + s.y + ":" + s.z;
                 y.set(path + ".material", s.material.name());
