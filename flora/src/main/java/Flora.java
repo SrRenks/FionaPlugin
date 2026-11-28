@@ -34,7 +34,7 @@ public final class Flora implements Listener {
     private boolean enabled;
     private int dryLimit = 3;
     private long droughts;
-    private final Map<Long, Integer> dry = new HashMap<>();
+    private final Map<Long, Long> drySince = new HashMap<>();
     private double baseChance = 0.20;
 
     public Flora(JavaPlugin plugin, BiomeService core) {
@@ -106,17 +106,19 @@ public final class Flora implements Listener {
         attempts++;
         if (soilDry(b)) {
             long cell = cell(b);
-            int n = dry.merge(cell, 1, Integer::sum);
-            if (n >= dryLimit) {
+            long day = FionaServices.clock().days();
+            long since = drySince.computeIfAbsent(cell, key -> day);
+            if (day - since >= dryLimit) {
                 b.setType(org.bukkit.Material.AIR, false);
                 droughts++;
-                dry.remove(cell);
-                plugin.getLogger().info("Crop drought at " + b.getX() + "," + b.getY() + "," + b.getZ());
+                drySince.remove(cell);
+                plugin.getLogger().info("Crop drought at " + b.getX() + "," + b.getY() + "," + b.getZ()
+                        + " after " + (day - since) + " days");
                 e.setCancelled(true);
                 return;
             }
         } else {
-            dry.remove(cell(b));
+            drySince.remove(cell(b));
         }
         if (rng.nextDouble() > permit) { e.setCancelled(true); return; }
         allowed++;
