@@ -1,0 +1,8 @@
+name: FionaFlora
+version: 0.1
+main: FloraPlugin
+api-version: '1.21'
+depend: [FionaCore]
+commands:
+  flora:
+    description: Flora stats
