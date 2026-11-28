@@ -21,11 +21,15 @@ public final class HotspotParticles {
     }
 
     /** Spawns the pulse for one hotspot; returns particles spawned. */
-    public static int pulse(World world, Hotspot h, boolean ruined, Random rng) {
+    public static int pulse(World world, Hotspot h, boolean ruined, double level, Random rng) {
         Player nearby = nearestPlayer(world, h, RADIUS);
         if (nearby == null) return 0;
-        int count = rng.nextInt(10) == 0 ? 6 : 3;
-        Particle base = h.cracked() ? Particle.ASH : Particle.WHITE_ASH;
+        if (level <= 0.0 && !h.cracked()) return 0;
+        int count = 1 + (int) Math.round(level * 4.0);
+        if (rng.nextInt(10) < level * 10) count += 3;
+        boolean late = h.cracked() || level >= 0.67;
+        boolean mid = !late && level >= 0.34;
+        Particle base = late ? Particle.ASH : mid ? Particle.ASH : Particle.WHITE_ASH;
         int spawned = 0;
         for (int i = 0; i < count; i++) {
             Block b = pickSolid(world, h, rng);
@@ -33,7 +37,7 @@ public final class HotspotParticles {
             var loc = b.getLocation().add(0.5, 1.0, 0.5);
             if (ruined && rng.nextInt(3) == 0) {
                 world.spawnParticle(Particle.SPORE_BLOSSOM_AIR, loc, 2, 0.25, 0.25, 0.25, 0.0);
-            } else if (h.cracked() && rng.nextInt(4) == 0) {
+            } else if (late && rng.nextInt(3) == 0) {
                 BlockData data = b.getBlockData();
                 world.spawnParticle(Particle.BLOCK_CRUMBLE, loc, 2, 0.25, 0.25, 0.25, 0.0, data);
             } else {

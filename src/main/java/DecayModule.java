@@ -366,7 +366,7 @@ public final class DecayModule implements EcoModule, Listener {
         if (c == null) return;
         Hotspot h = hotspots.get(c.id);
         if (h == null) {
-            int needed = Math.max(3, Math.min(12, c.volume() / 8));
+            int needed = Math.max(4, Math.min(20, c.volume() / 24));
             h = new Hotspot(c.id, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed);
             hotspots.put(c.id, h);
             plugin.getLogger().info("Decay hotspot at " + key + " needed=" + needed);
@@ -387,9 +387,15 @@ public final class DecayModule implements EcoModule, Listener {
                     plugin.getLogger().info("Decay signal lost without a player at " + p[0] + "," + p[1] + "," + p[2]);
                 }
             }
+            if (!h.cracked() && h.standing() == 0) {
+                if (h.dormantUntil() == 0) h.dormantFor(120_000L);
+                else if (System.currentTimeMillis() >= h.dormantUntil()) h.rearm();
+                else continue;
+            }
             if (particlesEnabled) {
                 StructureTracker.Cluster hc = structures.clusters().get(h.clusterId);
-                particles += HotspotParticles.pulse(world, h, hc != null && hc.ruin, rng);
+                double level = (double) h.standing() / Math.max(1, h.needed);
+                particles += HotspotParticles.pulse(world, h, hc != null && hc.ruin, level, rng);
             }
             if (h.standing() >= h.needed) {
                 h.markCracked();

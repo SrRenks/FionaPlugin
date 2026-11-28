@@ -16,6 +16,7 @@ public final class Hotspot {
     private int removed;
     private boolean cracked;
     private boolean closed;
+    private long dormantUntil;
     private int blockedSpawns;
 
     public Hotspot(int clusterId, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed) {
@@ -35,7 +36,6 @@ public final class Hotspot {
     public boolean removeByPlayer(int x, int y, int z) {
         if (signals.remove(key(x, y, z)) == null) return false;
         removed++;
-        if (!cracked && signals.size() < needed) closed = true;
         return true;
     }
 
@@ -55,12 +55,17 @@ public final class Hotspot {
     public boolean cracked() { return cracked; }
     public void markCracked() { cracked = true; }
     public boolean closed() { return closed; }
+
+    /** Signals cleared: stay quiet for a while before warning again. */
+    public void dormantFor(long millis) { dormantUntil = System.currentTimeMillis() + millis; }
+    public long dormantUntil() { return dormantUntil; }
+    public void rearm() { dormantUntil = 0; }
     public Map<Long, Integer> signals() { return signals; }
 
     public String stats() {
         return "hotspot cluster=" + clusterId + " sinais=" + signals.size() + "/" + needed
                 + " removidos=" + removed + " colocados=" + placed
-                + (cracked ? " RACHADURA" : closed ? " resolvido" : "");
+                + (cracked ? " RACHADURA" : "");
     }
 
     static long key(int x, int y, int z) {
