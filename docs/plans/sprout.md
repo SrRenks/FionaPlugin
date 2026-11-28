@@ -22,6 +22,11 @@ Tree growth filtering and forest density.
 5. Allow trees to grow in ruins.
 6. Split the module into filter, density and commands.
 
+## Status
+
+- Done: minimum spacing per species (config `sprout.density`, `sprout.min-tree-distance`), density stats.
+- Pending: 2x2 grouping, species list by climate, sapling drops, bonemeal, module split.
+
 ## Acceptance
 
 - A plains sapling cannot become a spruce.
