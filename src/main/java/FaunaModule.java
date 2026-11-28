@@ -50,7 +50,8 @@ public final class FaunaModule implements Listener, EcoModule {
         long region = Long.MIN_VALUE;
     }
     private static final Set<EntityType> MANAGED = EnumSet.of(
-            EntityType.PIG, EntityType.COW, EntityType.SHEEP, EntityType.CHICKEN, EntityType.RABBIT);
+            EntityType.PIG, EntityType.COW, EntityType.SHEEP, EntityType.CHICKEN, EntityType.RABBIT,
+            EntityType.HORSE, EntityType.DONKEY, EntityType.MULE);
     private static final int REGION = 256;
     private static final TagKey<Biome> TAG_WARM =
             TagKey.create(RegistryKey.BIOME, "minecraft:spawns_warm_variant_farm_animals");
@@ -784,6 +785,12 @@ public final class FaunaModule implements Listener, EcoModule {
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities())
                     if (isManaged(e.getType())) animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal()).vigor = v;
                 s.sendMessage("vigor=" + v);
+            }
+            case "saturation" -> {
+                double v = a.length > 1 ? Double.parseDouble(a[1]) : 1.0;
+                for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities())
+                    if (isManaged(e.getType())) animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal()).saturation = v;
+                s.sendMessage("saturation=" + v);
             }
             default -> {
                 int n = 0; double fat = 0;
