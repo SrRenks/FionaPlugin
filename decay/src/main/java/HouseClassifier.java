@@ -26,6 +26,24 @@ public final class HouseClassifier {
     private HouseClassifier() {
     }
 
+    /** Interior size and roof coverage measured in one flood fill. */
+    public record Metrics(int interior, double roof) {
+    }
+
+    public static Metrics measure(Grid grid, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
+        int[] box = {minX - 1, minY - 1, minZ - 1, maxX + 1, maxY + ROOF_SEARCH + 1, maxZ + 1};
+        Set<Long> outside = floodOutside(grid, box);
+        Set<Long> interior = new HashSet<>();
+        for (int x = minX; x <= maxX; x++)
+            for (int y = minY; y <= maxY; y++)
+                for (int z = minZ; z <= maxZ; z++) {
+                    long key = key(x, y, z);
+                    if (!grid.solid(x, y, z) && !outside.contains(key)) interior.add(key);
+                }
+        double roof = interior.isEmpty() ? 0 : roofCoverage(grid, interior, maxY + ROOF_SEARCH);
+        return new Metrics(interior.size(), roof);
+    }
+
     /** Enclosed air cells for the given box, as x,y,z triples. */
     public static java.util.List<int[]> interiorCells(Grid grid, int minX, int minY, int minZ,
                                                       int maxX, int maxY, int maxZ) {

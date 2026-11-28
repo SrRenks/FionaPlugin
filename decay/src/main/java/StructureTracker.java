@@ -19,6 +19,7 @@ public final class StructureTracker {
         public boolean wasHouse;
         public double redstoneRatio;
         public double logicShare;
+        public StructureProfile.Kind profile;
 
         Cluster(int id, int x, int y, int z) {
             this.id = id;

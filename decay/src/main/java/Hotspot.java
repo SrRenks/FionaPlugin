@@ -8,6 +8,7 @@ import java.util.Map;
  * reaches {@code needed}, the crack starts.
  */
 public final class Hotspot {
+    public final String world;
     public final int clusterId;
     public final StructureTracker.Cluster cluster;
     public final int minX, minY, minZ, maxX, maxY, maxZ;
@@ -20,7 +21,8 @@ public final class Hotspot {
     private long dormantUntil;
     private int blockedSpawns;
 
-    public Hotspot(StructureTracker.Cluster cluster, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed) {
+    public Hotspot(String world, StructureTracker.Cluster cluster, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed) {
+        this.world = world;
         this.clusterId = cluster.id;
         this.cluster = cluster;
         this.minX = minX; this.minY = minY; this.minZ = minZ;

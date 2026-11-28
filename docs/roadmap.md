@@ -13,7 +13,7 @@ review_cycle: "monthly"
 
 - [x] M0 - monorepo scaffold, module split, build and tests.
 - [x] M1 - Core services: `ServerClock` (persisted), `SeasonService` stub, `FionaCommand`, `FionaServices`.
-- [ ] M2 - Decay: chunk debt, hotspot persistence, profiles, crack levels.
+- [ ] M2 - Decay: profiles (done), multi-world hotspots (done), chunk debt, hotspot persistence, crack levels.
 - [ ] M3 - Fauna, Flora and Sprout splits; two-bot test; drought per day.
 - [ ] M4 - CoreProtect adapter, CI and docs.
 - [ ] M5 - Seasons plugin.

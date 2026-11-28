@@ -33,7 +33,7 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 
 1. A player places a block; `decay` registers it and updates its cluster.
 2. A periodic sweep adds damage based on biome, exposure, profile and care.
-3. Damage opens a hotspot; signals appear and the player removes them.
+3. Damage opens a hotspot; signals appear and the player removes them. Clusters are classified as junk, house, monument, decoration or redstone before the rate is applied.
 4. The crack network grows; clay repairs it.
 5. `core` publishes biome data, the server clock and a no-op `SeasonService` to every module.
 

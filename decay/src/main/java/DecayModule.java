@@ -334,20 +334,26 @@ public final class DecayModule implements EcoModule, Listener {
 
     private void classify(StructureTracker.Cluster c, World world) {
         if (c.originalVolume <= 0) c.originalVolume = c.volume();
-        long volume = (long) (c.maxX - c.minX + 1) * (c.maxY - c.minY + 1) * (c.maxZ - c.minZ + 1);
-        if (volume > maxHouseVolume) { c.house = false; return; }
+        long bboxVolume = (long) (c.maxX - c.minX + 1) * (c.maxY - c.minY + 1) * (c.maxZ - c.minZ + 1);
         HouseClassifier.Grid grid = (x, y, z) -> structural(world.getBlockAt(x, y, z));
-        c.house = HouseClassifier.isHouse(grid, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ);
-        if (c.house) c.wasHouse = true;
-        int redstone = 0, logic = 0;
+        HouseClassifier.Metrics metrics = HouseClassifier.measure(grid, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ);
+        int utility = 0, redstone = 0, decorative = 0, logic = 0;
         for (Long bk : c.blocks.keySet()) {
             int[] bp = HouseClassifier.unkey(bk);
-            String name = world.getBlockAt(bp[0], bp[1], bp[2]).getType().name();
+            org.bukkit.Material m = world.getBlockAt(bp[0], bp[1], bp[2]).getType();
+            String name = m.name();
+            if (isUtility(name)) utility++;
+            if (isDecorative(name)) decorative++;
             if (DecayPolicy.isRedstone(name)) redstone++;
-            if (DecayPolicy.isRedstoneLogic(name) && world.getBlockAt(bp[0], bp[1], bp[2]).getType().isSolid()) logic++;
+            if (DecayPolicy.isRedstoneLogic(name) && m.isSolid()) logic++;
         }
         c.redstoneRatio = c.volume() == 0 ? 0 : (double) redstone / c.volume();
         c.logicShare = c.volume() == 0 ? 0 : (double) logic / c.volume();
+        StructureProfile.Vars vars = new StructureProfile.Vars(c.volume(), (int) Math.min(Integer.MAX_VALUE, bboxVolume),
+                metrics.interior(), metrics.roof(), utility, redstone, decorative);
+        c.profile = bboxVolume > maxHouseVolume ? StructureProfile.Kind.DECORATION : StructureProfile.classify(vars);
+        c.house = c.profile == StructureProfile.Kind.HOUSE;
+        if (c.house) c.wasHouse = true;
         plugin.getLogger().info("Decay classify " + HouseClassifier.explain(grid, c.minX, c.minY,
                 c.minZ, c.maxX, c.maxY, c.maxZ) + " house=" + c.house
                 + " sample=" + world.getBlockAt(c.minX, c.minY, c.minZ).getType()
@@ -454,7 +460,7 @@ public final class DecayModule implements EcoModule, Listener {
         Hotspot h = hotspots.get(c.id);
         if (h == null) {
             int needed = Math.max(4, Math.min(20, c.volume() / 24));
-            h = new Hotspot(c, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed);
+            h = new Hotspot(b.getWorld().getName(), c, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed);
             hotspots.put(c.id, h);
             plugin.getLogger().info("Decay hotspot at " + c.minX + "," + c.minY + "," + c.minZ + " needed=" + needed);
         }
@@ -463,8 +469,9 @@ public final class DecayModule implements EcoModule, Listener {
     /** Spawns one warning signal per pass; signals inside and outside alternate. */
     private void advanceHotspots() {
         refreshRuins();
-        World world = plugin.getServer().getWorlds().get(0);
         for (Hotspot h : new java.util.ArrayList<>(hotspots.values())) {
+            World world = plugin.getServer().getWorld(h.world);
+            if (world == null) continue;
             if (h.cracked() || h.closed()) continue;
             for (Long k : new java.util.ArrayList<>(h.signals().keySet())) {
                 int[] p = HouseClassifier.unkey(k);
@@ -575,18 +582,33 @@ public final class DecayModule implements EcoModule, Listener {
     private float rateAt(Block b, int kind) {
         float base = rateAt0(b, kind);
         base *= (float) exposureOf(b);
-        boolean house = houseDetection && houseAt(b.getX(), b.getY(), b.getZ());
-        StructureTracker.Cluster cluster = structures.at(b.getX(), b.getY(), b.getZ());
-        if (cluster != null && cluster.ruin) base *= 0.5f;
-        if (house) {
-            base *= (float) houseProtection;
-        } else {
-            StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
-            int volume = c == null ? 0 : c.volume();
-            if (volume < 8) base *= (float) junkMultiplier;
-            else base *= (float) decorativeProtection;
-        }
+        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        if (c != null && c.ruin) base *= 0.5f;
+        StructureProfile.Kind profile = c == null ? StructureProfile.Kind.DECORATION : c.profile;
+        if (!houseDetection || profile == null) profile = StructureProfile.Kind.DECORATION;
+        base *= switch (profile) {
+            case JUNK -> (float) junkMultiplier;
+            case HOUSE -> (float) houseProtection;
+            case MONUMENT -> 0.05f;
+            case REDSTONE -> 0f;
+            case DECORATION -> (float) decorativeProtection;
+        };
         return base;
+    }
+
+    private static boolean isUtility(String name) {
+        return name.contains("BED") || name.contains("CHEST") || name.contains("FURNACE")
+                || name.contains("BARREL") || name.contains("CRAFTING_TABLE") || name.contains("ANVIL")
+                || name.contains("GRINDSTONE") || name.contains("LOOM") || name.contains("SMITHING")
+                || name.contains("STONECUTTER") || name.contains("BREWING") || name.contains("CAULDRON")
+                || name.contains("COMPOSTER") || name.contains("JUKEBOX") || name.contains("LECTERN")
+                || name.contains("ENCHANTING") || name.contains("BEACON") || name.contains("CONDUIT");
+    }
+
+    private static boolean isDecorative(String name) {
+        return name.contains("FLOWER_POT") || name.endsWith("_BANNER") || name.endsWith("_CARPET")
+                || name.endsWith("_SIGN") || name.endsWith("_BUTTON") || name.endsWith("_PRESSURE_PLATE")
+                || name.endsWith("_TORCH") || name.endsWith("LANTERN");
     }
 
     /** Sky exposure: the topmost block of its column is open; anything below a roof or ground is sheltered. */
