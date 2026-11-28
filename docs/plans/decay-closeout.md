@@ -22,7 +22,7 @@ Split `DecayModule` by responsibility, then run the fast-forward field campaign.
 | 5 | `HotspotService`: `advanceHotspots`, TTL, ruin entities, particles, repetition | done |
 | 6 | `CrackOverlay`: `renderCracks` and the network overlay | done |
 | 7 | `RepairService`: `onRepair`, `repairWorst`, `repairArea`, `crackCleared` | done |
-| 8 | `DecayPersistence`: `saveState`, `loadState`, hotspot serialization | pending |
+| 8 | `DecayPersistence`: `saveState`, `loadState`, hotspot serialization | done |
 | 9 | `DecayCommands`: import, simulate, resync, classify, damage, policy | pending |
 | 10 | `StructureClassifier`: utility/decoration classifiers extracted; `classify`, dirty queue and profile variables remain | started |
 
