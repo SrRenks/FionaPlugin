@@ -51,7 +51,7 @@ public final class FaunaModule implements Listener, EcoModule {
     }
     private static final Set<EntityType> MANAGED = EnumSet.of(
             EntityType.PIG, EntityType.COW, EntityType.SHEEP, EntityType.CHICKEN, EntityType.RABBIT,
-            EntityType.HORSE, EntityType.DONKEY, EntityType.MULE);
+            EntityType.HORSE, EntityType.DONKEY, EntityType.MULE, EntityType.HOGLIN);
     private static final int REGION = 256;
     private static final TagKey<Biome> TAG_WARM =
             TagKey.create(RegistryKey.BIOME, "minecraft:spawns_warm_variant_farm_animals");
@@ -66,6 +66,9 @@ public final class FaunaModule implements Listener, EcoModule {
     private final Random rng = new Random();
     private long dayMillis, respawnMs, lastSpawn = 0, lastWantDay = -1, simBaseDay = 0, simOffset = 0, daySeconds = 20;
     private int k = 20, maxCatchDays = 30, catchupPerTick = 50, penMax = 12;
+    private int maxPerChunk = 8;
+    private boolean deathEnabled = false;
+    private double deathDamage = 4.0;
     private double penBreedChance = 0.04;
     private double minFat = 0.5, costFat = 0.3, waterRadius = 8;
     private long waterTtlMs = 60000;
@@ -94,6 +97,9 @@ public final class FaunaModule implements Listener, EcoModule {
         minFat = plugin.getConfig().getDouble("breeding.min-vigor", plugin.getConfig().getDouble("breeding.min-fat", 0.5));
         costFat = plugin.getConfig().getDouble("breeding.cost-vigor", plugin.getConfig().getDouble("breeding.cost-fat", 0.3));
         maxCatchDays = plugin.getConfig().getInt("catchup.max-days", 30);
+        maxPerChunk = plugin.getConfig().getInt("spawn.max-per-chunk", 8);
+        deathEnabled = plugin.getConfig().getBoolean("death.enabled", false);
+        deathDamage = plugin.getConfig().getDouble("death.damage", 4.0);
         catchupPerTick = plugin.getConfig().getInt("catchup.per-tick", 50);
         penMax = plugin.getConfig().getInt("pen.max-animals", 12);
         penBreedChance = plugin.getConfig().getDouble("pen.breed-chance", 0.04);
@@ -204,6 +210,10 @@ public final class FaunaModule implements Listener, EcoModule {
             for (long i = 0; i < days; i++) advanceDay(a);
             a.lastDay = day;
             advanced = true;
+            if (deathEnabled && a.vigor <= 0.2) {
+                e.damage(deathDamage);
+                log("{\"ev\":\"neglect_death\",\"type\":\"" + e.getType() + "\"}");
+            }
             if (a.vigorPing) {
                 a.vigorPing = false;
                 w.spawnParticle(org.bukkit.Particle.WAX_ON, e.getLocation().add(0, 1, 0),
@@ -367,6 +377,14 @@ public final class FaunaModule implements Listener, EcoModule {
         lastSpawn = now;
     }
 
+    private int chunkCount(Location loc) {
+        int n = 0;
+        for (Entity e : loc.getWorld().getChunkAt(loc).getEntities()) {
+            if (e instanceof LivingEntity le && isManaged(le.getType())) n++;
+        }
+        return n;
+    }
+
     private int countIn(long key) {
         Set<UUID> loaded = new HashSet<>();
         int n = 0;
@@ -396,6 +414,7 @@ public final class FaunaModule implements Listener, EcoModule {
             if (apt > 0) allowed.add(t);
         }
         if (allowed.isEmpty()) return;   // biome without native fauna
+        if (chunkCount(spawnLoc) >= maxPerChunk) return;
         EntityType type = allowed.get(rng.nextInt(allowed.size()));
         Entity spawned = world.spawnEntity(spawnLoc, type);
         Animal na = newAnimal();
