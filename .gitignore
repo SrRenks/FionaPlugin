@@ -1,0 +1,12 @@
+.gradle/
+build/
+out/
+*.class
+*.iml
+.idea/
+.ai/
+.worktrees/
+world/
+world_nether/
+world_the_end/
+*.log
