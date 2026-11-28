@@ -31,7 +31,8 @@ Structure decay, hotspots, cracks, repair and integrations.
 - Done now: elapsed-tick damage settlement and a bounded chunk queue that loads, settles and unloads chunks with tracked blocks; pure damage math test.
 - Done: crack-level mapping (0..1 debt -> 10 levels, rupture at 1.0) with a pure test; CoreProtect declared as softdepend.
 - Done: CoreProtect adapter (reflection, `#decay` removals, `/decay resync` for restored/pruned blocks).
-- Designed and pending: tessellated network feeding the levels, TTL/repetition, entities in ruin, redstone config, module split.
+- Done: deterministic 4-connected tessellated network generator with an anti-isolation test.
+- Pending: feed the network into the live cluster/rendering, TTL/repetition, entities in ruin, redstone config, module split.
 
 ## Acceptance
 
