@@ -1,0 +1,12 @@
+name: FionaDecay
+version: 0.1
+main: DecayPlugin
+api-version: '1.21'
+depend: [FionaCore]
+commands:
+  decay:
+    description: Decay stats
+permissions:
+  fiona.decay.admin:
+    description: Fast-forward, import and inspect decay
+    default: op
