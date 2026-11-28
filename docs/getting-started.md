@@ -46,6 +46,11 @@ Copy the jars you want into the server's `plugins/` directory:
 ## Permissions
 
 - `fiona.decay.admin`: import, simulate, classify and damage inspection.
+- Feature commands (`/fauna`, `/flora`, `/sprout`, `/decay`) are open to players; only the decay admin tools are gated.
+
+## Default configs
+
+The core writes `fauna.yml`, `flora.yml`, `sprout.yml` and `decay.yml` into `plugins/FionaCore/` on first boot. Edit those files and restart to change biome rates.
 
 ---
 
