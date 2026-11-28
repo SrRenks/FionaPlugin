@@ -41,6 +41,23 @@ Config: `interval-seconds: 1200`, `damage-per-hit: 0.08`, `signal-ttl-seconds: 0
 
 Pass in all scenarios: no exception or WARN in `latest.log`, counters match, visible crack is connected.
 
+## Campaign results (2026-11-28)
+
+Run on Paper 26.3 with JDK 25, fresh flat worlds, the config above, a restart between runs and no `/reload`. The jars came from `*/build/libs`; `online-mode=true` and a valid flat `generator-settings` kept `latest.log` free of server warnings.
+
+| Run | Evidence |
+|---|---|
+| S1 | 80 oak planks across six chunks at x=3000, imported, restarted and `simulate 20`. The six sampled chunks all read `0.192008` damage and no block broke. |
+| S2 | One plank. Damage after `simulate 8` calls 1..14: `0.0768`, `0.1536`, `0.2304`, `0.3072`, ... `0.9985`, then `-1.0` on call 14. The hotspot opened on the 0.25 crossing with `needed=4`, four signals spawned, `RACHADURA` appeared, `broken=1` and `damage=-1`. |
+| S3 | 117-block wall, `simulate 3` (`0.0288` damage), 44 blocks replaced with air and one with stone, `resync 32`: `restored=1 pruned=44`, restored block at `0.0`, pruned block at `-1.0`. |
+| S4 | Hollow 13x9x3 oak wall, 274 blocks, `simulate 22` then `11`: damage `0.2112` then `0.3168`, hotspot `needed=11`, eight signals (the inside network at z=11 and the outside warnings also at z=11 in this run), `cracks=0` and no break. |
+
+The S2 row above assumed a 0.15 rate, which reaches level 10 in ten calls. The shipped plains wood rate is 0.8 and the decorative protection is 0.15, so a plank takes `0.08 * 0.8 * 0.15 = 0.0096` per hit; level 10 arrives on call 12 and rupture on call 14. The mechanics in the row (hotspot, signals, crack, one break, `damage=-1`) all passed.
+
+S4's outside warnings use any solid face of the wall, so they can land on z=9 or z=13; only the inside network signals are guaranteed to be on the mid-Z plane. In this run every warning happened to sit at z=11.
+
+No player joined, so the overlay itself was not inspected; `CrackNetworkTest` covers the 4-connected geometry that the overlay draws.
+
 ## Alignment
 
 `docs/plans/decay.md`, `docs/decisions/0003-crack-model.md` and `0004-clay-repair.md` must match the shipped config names and behavior.
