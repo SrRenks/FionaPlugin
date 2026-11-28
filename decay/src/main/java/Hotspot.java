@@ -24,13 +24,17 @@ public final class Hotspot {
     private int blockedSpawns;
 
     public Hotspot(String world, StructureTracker.Cluster cluster, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed) {
+        this(world, cluster, minX, minY, minZ, maxX, maxY, maxZ, needed, 0);
+    }
+
+    public Hotspot(String world, StructureTracker.Cluster cluster, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed, int seedOffset) {
         this.world = world;
         this.clusterId = cluster.id;
         this.cluster = cluster;
         this.minX = minX; this.minY = minY; this.minZ = minZ;
         this.maxX = maxX; this.maxY = maxY; this.maxZ = maxZ;
         this.needed = Math.max(2, needed);
-        this.network = CrackNetwork.build(Math.max(1, maxX - minX + 1), Math.max(1, maxY - minY + 1), clusterId, 0);
+        this.network = CrackNetwork.build(Math.max(1, maxX - minX + 1), Math.max(1, maxY - minY + 1), clusterId * 131 + seedOffset, 0);
     }
 
     /** Restores a persisted signal without touching the counters. */

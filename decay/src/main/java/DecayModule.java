@@ -61,6 +61,7 @@ public final class DecayModule implements EcoModule, Listener {
     private final java.util.Set<Long> seenSignals = new java.util.HashSet<>();
     private final Map<Long, Long> signalSince = new java.util.HashMap<>();
     private long signalTtlTicks = 6000L;
+    private final Map<Integer, Integer> hotspotGen = new java.util.HashMap<>();
     private final java.util.Set<String> dirtyClusters = new java.util.HashSet<>();
     private final Map<String, Integer> crackStage = new java.util.HashMap<>();
     private boolean listening;
@@ -530,7 +531,8 @@ public final class DecayModule implements EcoModule, Listener {
         Hotspot h = hotspots.get(c.id);
         if (h == null) {
             int needed = Math.max(4, Math.min(20, c.volume() / 24));
-            h = new Hotspot(b.getWorld().getName(), c, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed);
+            int gen = hotspotGen.merge(c.id, 1, Integer::sum);
+            h = new Hotspot(b.getWorld().getName(), c, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed, gen);
             hotspots.put(c.id, h);
             plugin.getLogger().info("Decay hotspot at " + c.minX + "," + c.minY + "," + c.minZ + " needed=" + needed);
         }
@@ -848,6 +850,12 @@ public final class DecayModule implements EcoModule, Listener {
             return;
         }
         if (audit != null) audit.removal(before);
+        StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
+        Hotspot prior = c == null ? null : hotspots.get(c.id);
+        if (prior != null && prior.cracked()) {
+            hotspots.remove(c.id);
+            openHotspot(s, b);
+        }
         registered.remove(key);
         structures.remove(s.x, s.y, s.z);
         broken++;
