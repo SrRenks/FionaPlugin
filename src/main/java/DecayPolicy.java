@@ -26,6 +26,23 @@ public final class DecayPolicy {
     private DecayPolicy() {
     }
 
+    /** Masonry redstone: solid building cubes that are not logic; these age like walls. */
+    public static boolean isRedstoneMasonry(String materialName) {
+        String n = materialName.toUpperCase(Locale.ROOT);
+        return n.equals("REDSTONE_BLOCK") || n.equals("REDSTONE_LAMP");
+    }
+
+    /** Logic components: one broken piece kills a circuit, so they are protected. */
+    public static boolean isRedstoneLogic(String materialName) {
+        String n = materialName.toUpperCase(Locale.ROOT);
+        if (isRedstoneMasonry(n)) return false;
+        if (REDSTONE_EXACT.contains(n)) return true;
+        for (String s : REDSTONE_SUFFIXES) {
+            if (n.endsWith(s)) return true;
+        }
+        return false;
+    }
+
     public static boolean isRedstone(String materialName) {
         String n = materialName.toUpperCase(Locale.ROOT);
         if (REDSTONE_EXACT.contains(n)) return true;

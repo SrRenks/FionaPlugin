@@ -18,6 +18,7 @@ public final class StructureTracker {
         public boolean ruin;
         public boolean wasHouse;
         public double redstoneRatio;
+        public double logicShare;
 
         Cluster(int id, int x, int y, int z) {
             this.id = id;

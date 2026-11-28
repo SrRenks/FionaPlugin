@@ -342,12 +342,15 @@ public final class DecayModule implements EcoModule, Listener {
         HouseClassifier.Grid grid = (x, y, z) -> structural(world.getBlockAt(x, y, z));
         c.house = HouseClassifier.isHouse(grid, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ);
         if (c.house) c.wasHouse = true;
-        int redstone = 0;
+        int redstone = 0, logic = 0;
         for (Long bk : c.blocks.keySet()) {
             int[] bp = HouseClassifier.unkey(bk);
-            if (DecayPolicy.isRedstone(world.getBlockAt(bp[0], bp[1], bp[2]).getType().name())) redstone++;
+            String name = world.getBlockAt(bp[0], bp[1], bp[2]).getType().name();
+            if (DecayPolicy.isRedstone(name)) redstone++;
+            if (DecayPolicy.isRedstoneLogic(name) && world.getBlockAt(bp[0], bp[1], bp[2]).getType().isSolid()) logic++;
         }
         c.redstoneRatio = c.volume() == 0 ? 0 : (double) redstone / c.volume();
+        c.logicShare = c.volume() == 0 ? 0 : (double) logic / c.volume();
         plugin.getLogger().info("Decay classify " + HouseClassifier.explain(grid, c.minX, c.minY,
                 c.minZ, c.maxX, c.maxY, c.maxZ) + " house=" + c.house
                 + " sample=" + world.getBlockAt(c.minX, c.minY, c.minZ).getType()
@@ -427,7 +430,10 @@ public final class DecayModule implements EcoModule, Listener {
     public DecayPolicy.Kind policyKind(Block b) {
         StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
         boolean redstone = touchesRedstone(b);
-        if (redstone && c != null && c.redstoneRatio > 0.3) redstone = false;
+        String name = b.getType().name();
+        if (redstone && DecayPolicy.isRedstoneMasonry(name)) redstone = false;       // block/lamp age
+        if (redstone && c != null && c.logicShare > 0.8) redstone = false;           // solid logic shell ages
+        if (redstone && c != null && c.ruin) redstone = false;                       // long-term, only in ruin
         return DecayPolicy.classify(c != null && (c.house || c.wasHouse), redstone, decorativeMode);
     }
 
