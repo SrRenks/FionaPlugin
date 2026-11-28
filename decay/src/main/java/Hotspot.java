@@ -20,6 +20,7 @@ public final class Hotspot {
     private boolean cracked;
     private boolean closed;
     private long dormantUntil;
+    private boolean entitiesDecayed;
     private int blockedSpawns;
 
     public Hotspot(String world, StructureTracker.Cluster cluster, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed) {
@@ -79,6 +80,8 @@ public final class Hotspot {
     public void clearDormancy() { dormantUntil = 0; }
     public long dormantUntil() { return dormantUntil; }
     public void rearm() { dormantUntil = 0; }
+    public boolean entitiesDecayed() { return entitiesDecayed; }
+    public void markEntitiesDecayed() { entitiesDecayed = true; }
     public Map<Long, Integer> signals() { return signals; }
 
     public String stats() {
