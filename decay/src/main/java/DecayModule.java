@@ -46,7 +46,6 @@ public final class DecayModule implements EcoModule, Listener {
     private boolean enabled;
     private long intervalSeconds = DEFAULT_INTERVAL_SECONDS;
     private double damagePerHit = DEFAULT_DAMAGE_PER_HIT;
-    private long lastSave;
     private String decorativeMode = "normal";
     private double cosmeticChance = 0.005;
     private double decorativeProtection = 0.15;
@@ -64,6 +63,7 @@ public final class DecayModule implements EcoModule, Listener {
     private final HotspotService hotspotService;
     private final CrackOverlay overlay;
     private final RepairService repairService;
+    private final DecayPersistence persistence;
     private final ChunkDebtQueue chunkQueue;
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
@@ -78,6 +78,8 @@ public final class DecayModule implements EcoModule, Listener {
                 plugin.getServer(), registered, structures, hotspotService, counters), () -> houseDetection);
         this.repairService = new RepairService(new RepairService.Wiring(
                 plugin.getServer(), registered, structures, counters), this::nowTicks, plugin.getLogger()::info);
+        this.persistence = new DecayPersistence(new DecayPersistence.Wiring(
+                plugin.getDataFolder(), plugin.getServer(), registered, structures, hotspotService), hooks);
         this.chunkQueue = new ChunkDebtQueue(plugin.getServer(), registered, engine);
     }
 
@@ -139,62 +141,11 @@ public final class DecayModule implements EcoModule, Listener {
         hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, hotspotService::advance, 80L, 80L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::flushDirty, 100L, 100L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> pistonBudget = 0, 1L, 1L);
-        loadState();
-        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
-            if (System.currentTimeMillis() - lastSave > 60_000) saveState();
-        }, 1200L, 1200L);
+        persistence.load();
+        plugin.getServer().getScheduler().runTaskTimer(plugin, persistence::saveIfDue, 1200L, 1200L);
         enabled = true;
         plugin.getLogger().info("Decay: enabled (interval " + intervalSeconds + "s, damage/sweep "
                 + damagePerHit + ", decorative=" + decorativeMode + ", house=" + houseDetection + ")");
-    }
-
-    private void saveState() {
-        try {
-            org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
-            for (Strain s : registered.values()) {
-                String path = "blocks." + s.world + ":" + s.x + ":" + s.y + ":" + s.z;
-                y.set(path + ".material", s.material.name());
-                y.set(path + ".kind", s.kind);
-                y.set(path + ".damage", s.damage);
-                y.set(path + ".lastTick", s.lastTick);
-            }
-            saveHotspots(y);
-            java.io.File f = new java.io.File(plugin.getDataFolder(), "decay-state.yml");
-            f.getParentFile().mkdirs();
-            y.save(f);
-            lastSave = System.currentTimeMillis();
-        } catch (Exception ex) {
-            plugin.getLogger().warning("Decay: save failed " + ex.getMessage());
-        }
-    }
-
-    private void loadState() {
-        java.io.File f = new java.io.File(plugin.getDataFolder(), "decay-state.yml");
-        if (!f.isFile()) return;
-        try {
-            org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
-            org.bukkit.configuration.ConfigurationSection root = y.getConfigurationSection("blocks");
-            if (root == null) { loadHotspots(y); return; }
-            for (String k : root.getKeys(false)) {
-                String[] p = k.split(":");
-                if (p.length != 4) continue;
-                int x = Integer.parseInt(p[1]), yy = Integer.parseInt(p[2]), z = Integer.parseInt(p[3]);
-                Material m = Material.matchMaterial(root.getString(k + ".material", "OAK_PLANKS"));
-                if (m == null) continue;
-                Strain s = new Strain(p[0], x, yy, z, m, root.getInt(k + ".kind", 0));
-                s.damage = root.getDouble(k + ".damage", 0);
-                s.lastTick = root.getLong(k + ".lastTick", 0L);
-                if (s.lastTick <= 0) s.lastTick = nowTicks();
-                registered.put(k, s);
-                structures.add(x, yy, z);
-            }
-            for (StructureTracker.Cluster c : structures.clusters().values()) classify(c, plugin.getServer().getWorlds().get(0));
-            loadHotspots(y);
-            plugin.getLogger().info("Decay: restored " + registered.size() + " blocks, "
-                    + structures.clusterCount() + " structures");
-        } catch (Exception ex) {
-            plugin.getLogger().warning("Decay: load failed " + ex.getMessage());
-        }
     }
 
     @Override
@@ -215,7 +166,7 @@ public final class DecayModule implements EcoModule, Listener {
             HandlerList.unregisterAll(this);
             listening = false;
         }
-        if (enabled) { saveState(); plugin.getLogger().info("Decay: disabled — " + stats()); }
+        if (enabled) { persistence.save(); plugin.getLogger().info("Decay: disabled — " + stats()); }
         enabled = false;
         // Registry and accumulated damage are in memory on purpose: disable/enable
         // in the same JVM resumes where it stopped. A restart resets them.
@@ -452,7 +403,7 @@ public final class DecayModule implements EcoModule, Listener {
             simulating = false;
             localOffset = savedOffset;
         }
-        saveState();
+        persistence.save();
         return "simulated days=" + days + " sweeps=" + sweeps + " " + stats();
     }
 
@@ -464,54 +415,6 @@ public final class DecayModule implements EcoModule, Listener {
 
     private long nowTicks() {
         return FionaServices.clock().ticks() + localOffset;
-    }
-
-    private void saveHotspots(org.bukkit.configuration.file.YamlConfiguration y) {
-        for (Hotspot h : hotspotService.all()) {
-            String path = "hotspots." + h.world + ":" + h.minX + ":" + h.minY + ":" + h.minZ;
-            y.set(path + ".maxX", h.maxX);
-            y.set(path + ".maxY", h.maxY);
-            y.set(path + ".maxZ", h.maxZ);
-            y.set(path + ".needed", h.needed);
-            y.set(path + ".placed", h.placed());
-            y.set(path + ".removed", h.removed());
-            y.set(path + ".cracked", h.cracked());
-            y.set(path + ".dormant", h.dormantUntil());
-            StringBuilder signals = new StringBuilder();
-            for (java.util.Map.Entry<Long, Integer> e : h.signals().entrySet()) {
-                int[] p = HouseClassifier.unkey(e.getKey());
-                signals.append(p[0]).append(',').append(p[1]).append(',')
-                        .append(p[2]).append(',').append(e.getValue()).append(';');
-            }
-            y.set(path + ".signals", signals.toString());
-        }
-    }
-
-    private void loadHotspots(org.bukkit.configuration.file.YamlConfiguration y) {
-        org.bukkit.configuration.ConfigurationSection root = y.getConfigurationSection("hotspots");
-        if (root == null) return;
-        for (String k : root.getKeys(false)) {
-            String[] parts = k.split(":");
-            if (parts.length != 4) continue;
-            org.bukkit.World world = plugin.getServer().getWorld(parts[0]);
-            if (world == null) continue;
-            int x = Integer.parseInt(parts[1]), yy = Integer.parseInt(parts[2]), z = Integer.parseInt(parts[3]);
-            StructureTracker.Cluster c = structures.at(x, yy, z);
-            if (c == null) continue;
-            int maxX = root.getInt(k + ".maxX", x), maxY = root.getInt(k + ".maxY", yy), maxZ = root.getInt(k + ".maxZ", z);
-            Hotspot h = new Hotspot(parts[0], c, x, yy, z, maxX, maxY, maxZ, root.getInt(k + ".needed", 4));
-            h.restoreState(root.getInt(k + ".placed", 0), root.getInt(k + ".removed", 0),
-                    root.getBoolean(k + ".cracked", false), root.getLong(k + ".dormant", 0));
-            String signals = root.getString(k + ".signals", "");
-            if (!signals.isEmpty()) {
-                for (String s : signals.split(";")) {
-                    String[] p = s.split(",");
-                    if (p.length != 4) continue;
-                    h.putSignal(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]));
-                }
-            }
-            hotspotService.add(h);
-        }
     }
 
     public void setAudit(DecayAudit audit) {
@@ -543,13 +446,13 @@ public final class DecayModule implements EcoModule, Listener {
                 restored++;
             }
         }
-        saveState();
+        persistence.save();
         return "resync restored=" + restored + " pruned=" + pruned + " " + stats()
                 + (audit == null ? "" : " " + audit.stats());
     }
 
-    /** Connects the engine and hotspot callbacks back to the module state. */
-    private final class ModuleHooks implements SweepEngine.Hooks, HotspotService.Hooks {
+    /** Connects the engine, hotspot and persistence callbacks back to the module state. */
+    private final class ModuleHooks implements SweepEngine.Hooks, HotspotService.Hooks, DecayPersistence.Hooks {
         @Override
         public void openHotspot(Strain s, Block b) {
             hotspotService.open(s, b);
@@ -581,6 +484,11 @@ public final class DecayModule implements EcoModule, Listener {
         }
 
         @Override
+        public void classify(StructureTracker.Cluster cluster) {
+            DecayModule.this.classify(cluster, plugin.getServer().getWorlds().get(0));
+        }
+
+        @Override
         public void auditRemoval(org.bukkit.block.BlockState state) {
             if (audit != null) audit.removal(state);
         }
@@ -588,6 +496,11 @@ public final class DecayModule implements EcoModule, Listener {
         @Override
         public void info(String message) {
             plugin.getLogger().info(message);
+        }
+
+        @Override
+        public void warn(String message) {
+            plugin.getLogger().warning(message);
         }
 
         @Override
