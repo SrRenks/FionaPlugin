@@ -476,7 +476,7 @@ public final class DecayModule implements EcoModule, Listener {
     /** Policy for a registered block: redstone exempt, houses structural, decoration cosmetic. */
     public DecayPolicy.Kind policyKind(Block b) {
         StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
-        boolean redstone = touchesRedstone(b);
+        boolean redstone = DecayRegistry.touchesRedstone(b);
         String name = b.getType().name();
         if (redstone && DecayPolicy.isRedstoneMasonry(name)) redstone = false;       // block/lamp age
         if (redstone && !"protect".equalsIgnoreCase(redstoneMode)
@@ -484,10 +484,6 @@ public final class DecayModule implements EcoModule, Listener {
         if (redstone && "decay".equalsIgnoreCase(redstoneMode)) redstone = false;
         if (redstone && "ruin-only".equalsIgnoreCase(redstoneMode) && c != null && c.ruin) redstone = false;
         return DecayPolicy.classify(c != null && (c.house || c.wasHouse), redstone, decorativeMode);
-    }
-
-    private static boolean touchesRedstone(Block b) {
-        return DecayPolicy.isRedstone(b.getType().name());
     }
 
     /** Cosmetic wear: vines and cobwebs, never destruction. */

@@ -60,4 +60,9 @@ public final class DecayRegistry {
     public static String key(String world, int x, int y, int z) {
         return world + ':' + x + ':' + y + ':' + z;
     }
+
+    public static boolean touchesRedstone(org.bukkit.block.Block b) {
+        return DecayPolicy.isRedstone(b.getType().name());
+    }
+
 }
