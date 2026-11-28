@@ -78,6 +78,7 @@ public final class DecayModule implements EcoModule, Listener {
     private double repairPerClay = 0.25;
     private int chunkBudget = 4;
     private String redstoneMode = "protect";
+    private boolean entitiesEnabled = true;
     private double crackLevelDamage = 0.1;
     private int repairLevelsPerClay = 2;
     private final Map<Integer, Long> repairCooldown = new java.util.HashMap<>();
@@ -134,6 +135,7 @@ public final class DecayModule implements EcoModule, Listener {
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
         chunkBudget = Math.max(0, cfg.getInt("decay.chunks-per-sweep", 4));
         redstoneMode = cfg.getString("decay.redstone", "protect");
+        entitiesEnabled = cfg.getBoolean("decay.entities", true);
         crackLevelDamage = Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1));
         repairLevelsPerClay = Math.max(1, cfg.getInt("decay.repair-levels-per-clay", 2));
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
@@ -562,6 +564,7 @@ public final class DecayModule implements EcoModule, Listener {
                 if (simulating || nowTicks() >= h.dormantUntil()) h.clearDormancy();
                 else continue;
             }
+            decayEntities(world, h);
             if (particlesEnabled) {
                 StructureTracker.Cluster hc = structures.clusters().get(h.clusterId);
                 double level = (double) h.standing() / Math.max(1, h.needed);
@@ -596,6 +599,30 @@ public final class DecayModule implements EcoModule, Listener {
                     h.markCracked();
                     plugin.getLogger().info("Decay crack starts by bypass " + h.stats());
                 }
+            }
+        }
+    }
+
+    /** In a ruin, item frames, armor stands and paintings drop their contents and vanish. */
+    private void decayEntities(World world, Hotspot h) {
+        if (!entitiesEnabled || h.entitiesDecayed()) return;
+        StructureTracker.Cluster c = structures.at(h.minX, h.minY, h.minZ);
+        if (c == null || !c.ruin) return;
+        h.markEntitiesDecayed();
+        org.bukkit.util.BoundingBox box = new org.bukkit.util.BoundingBox(
+                h.minX, h.minY, h.minZ, h.maxX + 1, h.maxY + 1, h.maxZ + 1);
+        for (org.bukkit.entity.Entity e : world.getNearbyEntities(box)) {
+            if (e instanceof org.bukkit.entity.ItemFrame f) {
+                org.bukkit.inventory.ItemStack item = f.getItem();
+                if (!item.getType().isAir()) world.dropItemNaturally(f.getLocation(), item);
+                f.remove();
+            } else if (e instanceof org.bukkit.entity.ArmorStand a) {
+                for (org.bukkit.inventory.ItemStack item : a.getEquipment().getArmorContents()) {
+                    if (item != null && !item.getType().isAir()) world.dropItemNaturally(a.getLocation(), item);
+                }
+                a.remove();
+            } else if (e instanceof org.bukkit.entity.Painting p) {
+                p.remove();
             }
         }
     }
