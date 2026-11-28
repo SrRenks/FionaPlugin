@@ -56,4 +56,8 @@ public final class DecayRegistry {
                 || n.contains("FLOWER_POT") || n.endsWith("_BUTTON") || n.endsWith("_PLATE")
                 || n.endsWith("_TORCH") || n.endsWith("_LANTERN") || n.endsWith("_CHAIN"));
     }
+
+    public static String key(String world, int x, int y, int z) {
+        return world + ':' + x + ':' + y + ':' + z;
+    }
 }

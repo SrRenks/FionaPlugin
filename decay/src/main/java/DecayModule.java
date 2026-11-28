@@ -228,7 +228,7 @@ public final class DecayModule implements EcoModule, Listener {
         String world = b.getWorld().getName();
         Strain fresh = new Strain(world, b.getX(), b.getY(), b.getZ(), b.getType(), kind);
         fresh.lastTick = nowTicks();
-        registered.put(key(world, b.getX(), b.getY(), b.getZ()), fresh);
+        registered.put(DecayRegistry.key(world, b.getX(), b.getY(), b.getZ()), fresh);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -293,7 +293,7 @@ public final class DecayModule implements EcoModule, Listener {
     /** Carries the damage debt when a piston moves a tracked block. */
     private void moveAll(java.util.List<Block> blocks, org.bukkit.block.BlockFace dir) {
         for (Block b : blocks) {
-            String oldKey = key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
+            String oldKey = DecayRegistry.key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
             Strain s = registered.remove(oldKey);
             structures.remove(b.getX(), b.getY(), b.getZ());
             dropSignal(b.getX(), b.getY(), b.getZ());
@@ -302,7 +302,7 @@ public final class DecayModule implements EcoModule, Listener {
             Strain moved = new Strain(to.getWorld().getName(), to.getX(), to.getY(), to.getZ(), s.material, s.kind);
             moved.damage = s.damage;
             moved.lastTick = nowTicks();
-            registered.put(key(to.getWorld().getName(), to.getX(), to.getY(), to.getZ()), moved);
+            registered.put(DecayRegistry.key(to.getWorld().getName(), to.getX(), to.getY(), to.getZ()), moved);
             StructureTracker.Cluster c = structures.add(to.getX(), to.getY(), to.getZ());
             dirtyClusters.add(to.getWorld().getName() + ":" + c.id);
         }
@@ -619,7 +619,7 @@ public final class DecayModule implements EcoModule, Listener {
                 org.bukkit.block.BlockFace.WEST}) {
             Block n = broken.getRelative(f);
             if (n.getType().isAir()) continue;
-            String nk = key(n.getWorld().getName(), n.getX(), n.getY(), n.getZ());
+            String nk = DecayRegistry.key(n.getWorld().getName(), n.getX(), n.getY(), n.getZ());
             if (!registered.containsKey(nk)) continue;
             boolean supported = n.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()
                     || n.getType() == Material.VINE || n.getType() == Material.COBWEB;
@@ -739,7 +739,7 @@ public final class DecayModule implements EcoModule, Listener {
         java.util.List<Strain> strains = new java.util.ArrayList<>();
         for (Long bk : c.blocks.keySet()) {
             int[] p = HouseClassifier.unkey(bk);
-            Strain st = registered.get(key(clicked.getWorld().getName(), p[0], p[1], p[2]));
+            Strain st = registered.get(DecayRegistry.key(clicked.getWorld().getName(), p[0], p[1], p[2]));
             if (st != null) strains.add(st);
         }
         if (strains.isEmpty()) return 0;
@@ -758,7 +758,7 @@ public final class DecayModule implements EcoModule, Listener {
         if (hand == null || hand.getType() != Material.CLAY_BALL || e.getClickedBlock() == null) return;
         Block b = e.getClickedBlock();
         StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
-        Strain s = registered.get(key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
+        Strain s = registered.get(DecayRegistry.key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
         if (s == null || s.damage <= 0) return;
         if (c != null && nowTicks() < repairCooldown.getOrDefault(c.id, 0L)) return;
         if (c != null) repairCooldown.put(c.id, nowTicks() + 12L);
@@ -793,7 +793,7 @@ public final class DecayModule implements EcoModule, Listener {
             int[] p = HouseClassifier.unkey(bk);
             Block target = clicked.getWorld().getBlockAt(p[0], p[1], p[2]);
             if (target.getLocation().distanceSquared(clicked.getLocation()) > 9.0) continue;
-            Strain st = registered.get(key(clicked.getWorld().getName(), p[0], p[1], p[2]));
+            Strain st = registered.get(DecayRegistry.key(clicked.getWorld().getName(), p[0], p[1], p[2]));
             if (st == null || st.damage <= 0) continue;
             st.damage = Math.max(0, st.damage - crackLevelDamage);
             touched++;
@@ -804,7 +804,7 @@ public final class DecayModule implements EcoModule, Listener {
     private boolean crackCleared(StructureTracker.Cluster c) {
         for (Long bk : c.blocks.keySet()) {
             int[] p = HouseClassifier.unkey(bk);
-            Strain st = registered.get(key(plugin.getServer().getWorlds().get(0).getName(), p[0], p[1], p[2]));
+            Strain st = registered.get(DecayRegistry.key(plugin.getServer().getWorlds().get(0).getName(), p[0], p[1], p[2]));
             if (st != null && st.damage >= crackLevelDamage) return false;
         }
         return true;
@@ -813,7 +813,7 @@ public final class DecayModule implements EcoModule, Listener {
     /** Test helper: current damage of a registered block, or -1. */
     public double damageAt(int x, int y, int z) {
         World w = plugin.getServer().getWorlds().get(0);
-        Strain s = registered.get(key(w.getName(), x, y, z));
+        Strain s = registered.get(DecayRegistry.key(w.getName(), x, y, z));
         return s == null ? -1 : s.damage;
     }
 
@@ -862,7 +862,7 @@ public final class DecayModule implements EcoModule, Listener {
                     }
                     Strain imported = new Strain(world.getName(), x, y, z, b.getType(), kind);
                     imported.lastTick = nowTicks();
-                    registered.put(key(world.getName(), x, y, z), imported);
+                    registered.put(DecayRegistry.key(world.getName(), x, y, z), imported);
                     structures.add(x, y, z);
                     n++;
                 }
@@ -991,7 +991,4 @@ public final class DecayModule implements EcoModule, Listener {
 
     /** True for solids that decay under the stone profile when no specific kind applies. */
 
-    static String key(String world, int x, int y, int z) {
-        return world + ':' + x + ':' + y + ':' + z;
-    }
 }
