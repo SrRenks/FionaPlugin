@@ -40,11 +40,6 @@ public final class DecayModule implements EcoModule, Listener {
     private BukkitTask task;
     private BukkitTask crackTask;
     private BukkitTask hotspotTask;
-    private final java.util.Map<Integer, Hotspot> hotspots = new java.util.HashMap<>();
-    private final java.util.Set<Long> seenSignals = new java.util.HashSet<>();
-    private final Map<Long, Long> signalSince = new java.util.HashMap<>();
-    private long signalTtlTicks = 6000L;
-    private final Map<Integer, Integer> hotspotGen = new java.util.HashMap<>();
     private final java.util.Set<String> dirtyClusters = new java.util.HashSet<>();
     private final Map<String, Integer> crackStage = new java.util.HashMap<>();
     private boolean listening;
@@ -58,13 +53,11 @@ public final class DecayModule implements EcoModule, Listener {
     private double junkMultiplier = 2.0;
     private double repairPerClay = 0.2;
     private String redstoneMode = "protect";
-    private boolean entitiesEnabled = true;
     private double crackLevelDamage = 0.1;
     private int repairLevelsPerClay = 2;
     private final Map<Integer, Long> repairCooldown = new java.util.HashMap<>();
     private long maxHouseVolume = 32768L;
     private DecayAudit audit;
-    private boolean particlesEnabled = true;
     private boolean simulating;
     private long localOffset;
     private final DecayCounters counters = new DecayCounters();
@@ -72,13 +65,17 @@ public final class DecayModule implements EcoModule, Listener {
     private static final int PISTON_BUDGET = 200;
     private final java.util.Random rng = new java.util.Random();
     private final SweepEngine engine;
+    private final HotspotService hotspotService;
     private final ChunkDebtQueue chunkQueue;
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
+        ModuleHooks hooks = new ModuleHooks();
         this.engine = new SweepEngine(
                 new SweepEngine.Wiring(plugin.getServer(), registered, structures, core, counters, rng),
-                sweepSettings(), new ModuleHooks());
+                sweepSettings(), hooks);
+        this.hotspotService = new HotspotService(
+                new HotspotService.Wiring(plugin.getServer(), structures, counters, rng), hooks);
         this.chunkQueue = new ChunkDebtQueue(plugin.getServer(), registered, engine);
     }
 
@@ -119,16 +116,15 @@ public final class DecayModule implements EcoModule, Listener {
         decorativeMode = cfg.getString("decay.decorative", "normal");
         decorativeProtection = cfg.getDouble("decay.decorative-protection", 0.15);
         junkMultiplier = cfg.getDouble("decay.junk-multiplier", 2.0);
-        particlesEnabled = cfg.getBoolean("decay.particles", true);
-        signalTtlTicks = Math.max(0L, cfg.getLong("decay.signal-ttl-seconds", 300L) * 20L);
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.2);
         chunkQueue.configure(cfg.getInt("decay.chunks-per-sweep", 4));
         redstoneMode = cfg.getString("decay.redstone", "protect");
-        entitiesEnabled = cfg.getBoolean("decay.entities", true);
         crackLevelDamage = Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1));
         repairLevelsPerClay = Math.max(1, cfg.getInt("decay.repair-levels-per-clay", 2));
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
+        hotspotService.configure(Math.max(0L, cfg.getLong("decay.signal-ttl-seconds", 300L) * 20L),
+                cfg.getBoolean("decay.particles", true), cfg.getBoolean("decay.entities", true));
         engine.configure(sweepSettings());
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         listening = true;
@@ -138,7 +134,7 @@ public final class DecayModule implements EcoModule, Listener {
             public void run() { sweep(); }
         }.runTaskTimer(plugin, ticks, ticks);
         crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::renderCracks, 20L, 20L);
-        hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::advanceHotspots, 80L, 80L);
+        hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, hotspotService::advance, 80L, 80L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::flushDirty, 100L, 100L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> pistonBudget = 0, 1L, 1L);
         loadState();
@@ -245,20 +241,7 @@ public final class DecayModule implements EcoModule, Listener {
     public void onBreak(org.bukkit.event.block.BlockBreakEvent e) {
         if (!enabled) return;
         Block b = e.getBlock();
-        for (Hotspot h : hotspots.values()) {
-            if (h.removeByPlayer(b.getX(), b.getY(), b.getZ())) {
-                signalSince.remove(Hotspot.key(b.getX(), b.getY(), b.getZ()));
-                if (e.getPlayer() != null)
-                    e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text(
-                            "Sinal removido " + h.standing() + "/" + h.needed));
-                b.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, b.getLocation().add(0.5, 0.5, 0.5),
-                        6, 0.3, 0.3, 0.3, 0);
-                b.getWorld().playSound(b.getLocation(), org.bukkit.Sound.BLOCK_CAVE_VINES_BREAK, 0.7f, 1.0f);
-                plugin.getLogger().info("Decay signal removed " + h.stats());
-                if (h.closed()) plugin.getLogger().info("Decay hotspot resolved " + h.stats());
-                return;
-            }
-        }
+        if (hotspotService.removeByPlayer(e.getPlayer(), b)) return;
         structures.remove(b.getX(), b.getY(), b.getZ());
         StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
         if (c != null && c.house) classify(c, b.getWorld());
@@ -270,7 +253,7 @@ public final class DecayModule implements EcoModule, Listener {
      */
     @EventHandler(ignoreCancelled = true)
     public void onPistonExtend(org.bukkit.event.block.BlockPistonExtendEvent e) {
-        if (movesSignal(e.getBlocks())) { e.setCancelled(true); return; }
+        if (hotspotService.movesSignal(e.getBlocks())) { e.setCancelled(true); return; }
         if (!pistonBudget(e.getBlocks().size())) { e.setCancelled(true); return; }
         moveAll(e.getBlocks(), e.getDirection());
     }
@@ -278,7 +261,7 @@ public final class DecayModule implements EcoModule, Listener {
     @EventHandler(ignoreCancelled = true)
     public void onPistonRetract(org.bukkit.event.block.BlockPistonRetractEvent e) {
         if (!e.isSticky()) return;
-        if (movesSignal(e.getBlocks())) { e.setCancelled(true); return; }
+        if (hotspotService.movesSignal(e.getBlocks())) { e.setCancelled(true); return; }
         if (!pistonBudget(e.getBlocks().size())) { e.setCancelled(true); return; }
         moveAll(e.getBlocks(), e.getDirection().getOppositeFace());
     }
@@ -290,23 +273,13 @@ public final class DecayModule implements EcoModule, Listener {
         return true;
     }
 
-    /** Special vines and cobwebs cannot be pushed: a piston clock would launder the counter. */
-    private boolean movesSignal(java.util.List<Block> blocks) {
-        for (Block b : blocks) {
-            for (Hotspot h : hotspots.values()) {
-                if (h.signals().containsKey(Hotspot.key(b.getX(), b.getY(), b.getZ()))) return true;
-            }
-        }
-        return false;
-    }
-
     /** Carries the damage debt when a piston moves a tracked block. */
     private void moveAll(java.util.List<Block> blocks, org.bukkit.block.BlockFace dir) {
         for (Block b : blocks) {
             String oldKey = DecayRegistry.key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
             Strain s = registered.remove(oldKey);
             structures.remove(b.getX(), b.getY(), b.getZ());
-            dropSignal(b.getX(), b.getY(), b.getZ());
+            hotspotService.lostSignal(b.getX(), b.getY(), b.getZ());
             Block to = b.getRelative(dir);
             if (s == null) continue;
             Strain moved = new Strain(to.getWorld().getName(), to.getX(), to.getY(), to.getZ(), s.material, s.kind);
@@ -316,10 +289,6 @@ public final class DecayModule implements EcoModule, Listener {
             StructureTracker.Cluster c = structures.add(to.getX(), to.getY(), to.getZ());
             dirtyClusters.add(to.getWorld().getName() + ":" + c.id);
         }
-    }
-
-    private void dropSignal(int x, int y, int z) {
-        for (Hotspot h : hotspots.values()) h.lostWithoutPlayer(x, y, z);
     }
 
     /** Reclassifies at most four piston-touched clusters per pass. */
@@ -416,122 +385,6 @@ public final class DecayModule implements EcoModule, Listener {
         return engine.policyKind(b);
     }
 
-    /** Damage crossing 25% opens a hotspot: special signals warn of the coming crack. */
-    private void openHotspot(Strain s, Block b) {
-        if (policyKind(b) == DecayPolicy.Kind.NONE || policyKind(b) == DecayPolicy.Kind.COSMETIC) return;
-        StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
-        if (c == null) return;
-        Hotspot h = hotspots.get(c.id);
-        if (h == null) {
-            int needed = Math.max(4, Math.min(20, c.volume() / 24));
-            int gen = hotspotGen.merge(c.id, 1, Integer::sum);
-            h = new Hotspot(b.getWorld().getName(), c, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed, gen);
-            hotspots.put(c.id, h);
-            plugin.getLogger().info("Decay hotspot at " + c.minX + "," + c.minY + "," + c.minZ + " needed=" + needed);
-        }
-    }
-
-    /** After a rupture, a cracked hotspot reopens on another part of the same cluster. */
-    private void afterBreak(Strain s, Block b) {
-        StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
-        Hotspot prior = c == null ? null : hotspots.get(c.id);
-        if (prior != null && prior.cracked()) {
-            hotspots.remove(c.id);
-            openHotspot(s, b);
-        }
-    }
-
-    /** Spawns one warning signal per pass; signals inside and outside alternate. */
-    private void advanceHotspots() {
-        refreshRuins();
-        for (Hotspot h : new java.util.ArrayList<>(hotspots.values())) {
-            World world = plugin.getServer().getWorld(h.world);
-            if (world == null) continue;
-            if (h.cracked() || h.closed()) continue;
-            for (Long k : new java.util.ArrayList<>(h.signals().keySet())) {
-                int[] p = HouseClassifier.unkey(k);
-                Block b = world.getBlockAt(p[0], p[1], p[2]);
-                if (b.getType() != Material.VINE && b.getType() != Material.COBWEB) {
-                    h.lostWithoutPlayer(p[0], p[1], p[2]);
-                    signalSince.remove(k);
-                    plugin.getLogger().info("Decay signal lost without a player at " + p[0] + "," + p[1] + "," + p[2]);
-                } else if (signalTtlTicks > 0) {
-                    long since = signalSince.computeIfAbsent(k, x -> nowTicks());
-                    if (nowTicks() - since > signalTtlTicks) {
-                        b.setType(Material.AIR, false);
-                        h.lostWithoutPlayer(p[0], p[1], p[2]);
-                        signalSince.remove(k);
-                        plugin.getLogger().info("Decay signal expired at " + p[0] + "," + p[1] + "," + p[2]);
-                    }
-                }
-            }
-            if (!h.cracked() && h.standing() == 0 && h.dormantUntil() > 0) {
-                if (simulating || nowTicks() >= h.dormantUntil()) h.clearDormancy();
-                else continue;
-            }
-            decayEntities(world, h);
-            if (particlesEnabled) {
-                StructureTracker.Cluster hc = structures.clusters().get(h.clusterId);
-                double level = (double) h.standing() / Math.max(1, h.needed);
-                counters.particles += HotspotParticles.pulse(world, h, hc != null && hc.ruin, level, rng);
-            }
-            if (h.standing() >= h.needed) {
-                h.markCracked();
-                plugin.getLogger().info("Decay crack starts " + h.stats());
-                continue;
-            }
-            boolean inside = h.placed() % 2 == 0;
-            boolean ok = HotspotSpawner.spawn(world, h, inside, rng);
-            if (!ok) ok = HotspotSpawner.spawn(world, h, !inside, rng);
-            if (ok) {
-                for (Long k : h.signals().keySet()) {
-                    if (!seenSignals.contains(k)) {
-                        seenSignals.add(k);
-                        signalSince.putIfAbsent(k, nowTicks());
-                        int[] p = HouseClassifier.unkey(k);
-                        plugin.getLogger().info("Decay signal placed at " + p[0] + "," + p[1] + "," + p[2]
-                                + " inside=" + inside + " " + h.stats());
-                        Block sig = world.getBlockAt(p[0], p[1], p[2]);
-                        sig.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, sig.getLocation().add(0.5, 0.5, 0.5),
-                                6, 0.3, 0.3, 0.3, 0);
-                        sig.getWorld().playSound(sig.getLocation(), org.bukkit.Sound.BLOCK_CAVE_VINES_PLACE, 0.7f, 0.8f);
-                    }
-                }
-            } else {
-                h.blockedSpawn();
-                plugin.getLogger().info("Decay signal blocked " + h.stats());
-                if (h.crackedByBypass()) {
-                    h.markCracked();
-                    plugin.getLogger().info("Decay crack starts by bypass " + h.stats());
-                }
-            }
-        }
-    }
-
-    /** In a ruin, item frames, armor stands and paintings drop their contents and vanish. */
-    private void decayEntities(World world, Hotspot h) {
-        if (!entitiesEnabled || h.entitiesDecayed()) return;
-        StructureTracker.Cluster c = structures.at(h.minX, h.minY, h.minZ);
-        if (c == null || !c.ruin) return;
-        h.markEntitiesDecayed();
-        org.bukkit.util.BoundingBox box = new org.bukkit.util.BoundingBox(
-                h.minX, h.minY, h.minZ, h.maxX + 1, h.maxY + 1, h.maxZ + 1);
-        for (org.bukkit.entity.Entity e : world.getNearbyEntities(box)) {
-            if (e instanceof org.bukkit.entity.ItemFrame f) {
-                org.bukkit.inventory.ItemStack item = f.getItem();
-                if (!item.getType().isAir()) world.dropItemNaturally(f.getLocation(), item);
-                f.remove();
-            } else if (e instanceof org.bukkit.entity.ArmorStand a) {
-                for (org.bukkit.inventory.ItemStack item : a.getEquipment().getArmorContents()) {
-                    if (item != null && !item.getType().isAir()) world.dropItemNaturally(a.getLocation(), item);
-                }
-                a.remove();
-            } else if (e instanceof org.bukkit.entity.Painting p) {
-                p.remove();
-            }
-        }
-    }
-
     /** Ruin when the cluster lost at least 40% of the volume it had when first classified. */
     private void refreshRuins() {
         for (StructureTracker.Cluster c : new java.util.ArrayList<>(structures.clusters().values())) {
@@ -563,7 +416,7 @@ public final class DecayModule implements EcoModule, Listener {
                 counters.cracksSent++;
             }
         }
-        for (Hotspot h : hotspots.values()) {
+        for (Hotspot h : hotspotService.all()) {
             if (!h.cracked()) continue;
             World w = plugin.getServer().getWorld(h.world);
             if (w == null || w.getPlayers().isEmpty()) continue;
@@ -703,7 +556,7 @@ public final class DecayModule implements EcoModule, Listener {
         try {
             for (long i = 0; i < sweeps; i++) {
                 sweep();
-                advanceHotspots();
+                hotspotService.advance();
                 localOffset += Math.max(20L, intervalSeconds * 20L);
             }
         } finally {
@@ -725,7 +578,7 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
     private void saveHotspots(org.bukkit.configuration.file.YamlConfiguration y) {
-        for (Hotspot h : hotspots.values()) {
+        for (Hotspot h : hotspotService.all()) {
             String path = "hotspots." + h.world + ":" + h.minX + ":" + h.minY + ":" + h.minZ;
             y.set(path + ".maxX", h.maxX);
             y.set(path + ".maxY", h.maxY);
@@ -768,7 +621,7 @@ public final class DecayModule implements EcoModule, Listener {
                     h.putSignal(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]));
                 }
             }
-            hotspots.put(h.clusterId, h);
+            hotspotService.add(h);
         }
     }
 
@@ -806,16 +659,36 @@ public final class DecayModule implements EcoModule, Listener {
                 + (audit == null ? "" : " " + audit.stats());
     }
 
-    /** Connects the sweep engine callbacks back to the module state. */
-    private final class ModuleHooks implements SweepEngine.Hooks {
+    /** Connects the engine and hotspot callbacks back to the module state. */
+    private final class ModuleHooks implements SweepEngine.Hooks, HotspotService.Hooks {
         @Override
         public void openHotspot(Strain s, Block b) {
-            DecayModule.this.openHotspot(s, b);
+            hotspotService.open(s, b);
         }
 
         @Override
         public void afterBreak(Strain s, Block b) {
-            DecayModule.this.afterBreak(s, b);
+            hotspotService.afterBreak(s, b);
+        }
+
+        @Override
+        public DecayPolicy.Kind policy(Block b) {
+            return DecayModule.this.policyKind(b);
+        }
+
+        @Override
+        public long nowTicks() {
+            return DecayModule.this.nowTicks();
+        }
+
+        @Override
+        public boolean simulating() {
+            return simulating;
+        }
+
+        @Override
+        public void refreshRuins() {
+            DecayModule.this.refreshRuins();
         }
 
         @Override
