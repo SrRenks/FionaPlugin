@@ -36,6 +36,9 @@ public final class SproutModule implements EcoModule, Listener {
     private BukkitTask task;
     private long attempts;
     private long allowed;
+    private long densityBlocked;
+    private boolean density = true;
+    private int minTreeDistance = 3;
 
     public SproutModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
@@ -48,6 +51,8 @@ public final class SproutModule implements EcoModule, Listener {
     @Override
     public void enable() {
         baseChance = plugin.getConfig().getDouble("sprout.base-chance", 0.15);
+        density = plugin.getConfig().getBoolean("sprout.density", true);
+        minTreeDistance = Math.max(1, plugin.getConfig().getInt("sprout.min-tree-distance", 3));
         enabled = plugin.getConfig().getBoolean("sprout.enabled", true);
         if (!enabled) return;
         if (!registered) {
@@ -92,11 +97,31 @@ public final class SproutModule implements EcoModule, Listener {
             event.setCancelled(true);
             return;
         }
+        if (density && tooClose(bloco, tipo)) {
+            densityBlocked++;
+            event.setCancelled(true);
+            return;
+        }
         allowed++;
     }
 
+    /** Keeps a minimum spacing per species so a forest looks like the biome. */
+    private boolean tooClose(Block sapling, Material type) {
+        String prefix = type.name().replace("_SAPLING", "").replace("_PROPAGULE", "");
+        for (int dx = -minTreeDistance; dx <= minTreeDistance; dx++) {
+            for (int dy = -1; dy <= minTreeDistance; dy++) {
+                for (int dz = -minTreeDistance; dz <= minTreeDistance; dz++) {
+                    Material m = sapling.getRelative(dx, dy, dz).getType();
+                    String name = m.name();
+                    if (name.startsWith(prefix) && name.endsWith("_LOG")) return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public String stats() {
-        return String.format("attempts=%d allowed=%d (%.0f%%)",
-                attempts, allowed, allowed * 100.0 / Math.max(1, attempts));
+        return String.format("attempts=%d allowed=%d density=%d (%.0f%%)",
+                attempts, allowed, densityBlocked, allowed * 100.0 / Math.max(1, attempts));
     }
 }
