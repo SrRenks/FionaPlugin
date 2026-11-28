@@ -39,3 +39,11 @@ Earlier slices: structure profiles (junk, house, monument, decoration, redstone)
 ---
 
 [← Back to plans](index.md)
+
+## Known gaps (audit)
+
+- `CrackLevels` is not used by the overlay yet; the renderer still reads raw debt.
+- `disable()` does not cancel every scheduled task (dirty flush, save loop, piston reset).
+- `crackCleared`, `damageAt`, `classifyAt` and load classification still assume the first world.
+- `seenSignals` is never pruned when a signal is lost or expires.
+- The level scale: rupture is `damage >= 1.0`, which `CrackLevels.level` reports as 10; the docs should call it level 11 consistently.
