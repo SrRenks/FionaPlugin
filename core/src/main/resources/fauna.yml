@@ -1,0 +1,105 @@
+fauna:
+  schema: 21
+  _meta: { source: 'Monogar.xlsx', breeds: variants handled by Core }
+  defaults: { chance: 1.00, forbidden: false }
+  species:
+    minecraft:bee:
+      forbidden: [dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        flower_forest: 1.50
+        old_growth_birch_forest: 1.50
+        plains: 0.50
+        windswept_forest: 0.50
+    minecraft:cat:
+      forbidden: [river, badlands, wooded_badlands, eroded_badlands, deep_dark, dripstone_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        bamboo_jungle: 0.50
+        desert: 0.50
+        frozen_peaks: 0.25
+        grove: 0.75
+        ice_spikes: 0.25
+        jagged_peaks: 0.25
+        jungle: 0.50
+        mangrove_swamp: 0.50
+        old_growth_pine_taiga: 0.50
+        old_growth_spruce_taiga: 0.50
+        snowy_plains: 0.50
+        snowy_slopes: 0.50
+        snowy_taiga: 0.50
+        sparse_jungle: 0.50
+        stony_peaks: 0.50
+        stony_shore: 0.50
+        taiga: 0.50
+        windswept_gravelly_hills: 0.50
+        windswept_hills: 0.50
+    minecraft:chicken:
+      forbidden: [river, snowy_slopes, jagged_peaks, frozen_peaks, snowy_plains, ice_spikes, frozen_river, snowy_beach, beach, desert, badlands, wooded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        eroded_badlands: 0.40
+        meadow: 0.70
+    minecraft:cow:
+      forbidden: [river, snowy_slopes, jagged_peaks, frozen_peaks, snowy_plains, ice_spikes, frozen_river, snowy_beach, beach, desert, badlands, wooded_badlands, stony_peaks, stony_shore, deep_dark, dripstone_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        eroded_badlands: 0.40
+        meadow: 0.70
+        windswept_gravelly_hills: 0.70
+    minecraft:donkey:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        savanna: 0.25
+        sunflower_plains: 1.50
+    minecraft:fox:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+    minecraft:frog:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+    minecraft:goat:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        windswept_hills: 0.50
+    minecraft:hoglin:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+    minecraft:horse:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        sunflower_plains: 1.50
+    minecraft:llama:
+      forbidden: [meadow, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+    minecraft:mooshroom:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+    minecraft:ocelot:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        bamboo_jungle: 0.25
+        sparse_jungle: 0.50
+    minecraft:panda:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, sparse_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+    minecraft:pig:
+      forbidden: [river, snowy_slopes, jagged_peaks, frozen_peaks, snowy_plains, ice_spikes, frozen_river, snowy_beach, beach, desert, badlands, wooded_badlands, stony_peaks, stony_shore, deep_dark, dripstone_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        eroded_badlands: 0.40
+        meadow: 0.70
+        windswept_gravelly_hills: 0.70
+    minecraft:rabbit:
+      forbidden: [forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, snowy_slopes, jagged_peaks, frozen_peaks, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+    minecraft:sheep:
+      forbidden: [river, snowy_slopes, jagged_peaks, frozen_peaks, snowy_plains, ice_spikes, frozen_river, snowy_beach, beach, desert, badlands, wooded_badlands, stony_peaks, stony_shore, deep_dark, dripstone_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        eroded_badlands: 0.40
+    minecraft:strider:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        basalt_deltas: 0.25
+    minecraft:turtle:
+      forbidden: [meadow, windswept_forest, forest, flower_forest, birch_forest, old_growth_birch_forest, plains, sunflower_plains, river, dark_forest, grove, snowy_slopes, windswept_hills, jagged_peaks, frozen_peaks, taiga, old_growth_pine_taiga, old_growth_spruce_taiga, snowy_taiga, snowy_plains, ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+    minecraft:wolf:
+      forbidden: [ice_spikes, frozen_river, snowy_beach, jungle, sparse_jungle, bamboo_jungle, swamp, mangrove_swamp, savanna, savanna_plateau, windswept_savanna, beach, desert, badlands, wooded_badlands, eroded_badlands, stony_peaks, windswept_gravelly_hills, stony_shore, deep_dark, dripstone_caves, lush_caves, crimson_forest, warped_forest, nether_wastes, soul_sand_valley, basalt_deltas, the_end, small_end_islands, end_midlands, end_highlands, end_barrens, mushroom_fields, ocean, deep_ocean, warm_ocean, lukewarm_ocean, deep_lukewarm_ocean, cold_ocean, deep_cold_ocean, frozen_ocean, deep_frozen_ocean]
+      overrides:
+        flower_forest: 0.50
+        frozen_peaks: 0.50
+        jagged_peaks: 0.50
+        old_growth_pine_taiga: 1.50
+        old_growth_spruce_taiga: 1.50
+        plains: 0.50
+        river: 0.25
+        snowy_plains: 0.25
+        sunflower_plains: 0.50
