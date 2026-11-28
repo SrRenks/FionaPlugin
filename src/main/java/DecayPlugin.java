@@ -22,7 +22,41 @@ public final class DecayPlugin extends JavaPlugin implements CommandExecutor {
     }
 
     @Override
+    public void onDisable() {
+        if (decay != null) decay.disable();
+    }
+
+    @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 4 && args[0].equalsIgnoreCase("damage")) {
+            try {
+                sender.sendMessage("damage " + args[1] + "," + args[2] + "," + args[3] + " = "
+                        + decay.damageAt(Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3])));
+            } catch (NumberFormatException ex) {
+                sender.sendMessage("usage: /decay damage <x> <y> <z>");
+            }
+            return true;
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("policy")) {
+            try {
+                int x = Integer.parseInt(args[1]), y = Integer.parseInt(args[2]), z = Integer.parseInt(args[3]);
+                org.bukkit.block.Block b = sender.getServer().getWorlds().get(0).getBlockAt(x, y, z);
+                sender.sendMessage("policy " + x + "," + y + "," + z + " = " + decay.policyKind(b)
+                        + " material=" + b.getType());
+            } catch (NumberFormatException ex) {
+                sender.sendMessage("usage: /decay policy <x> <y> <z>");
+            }
+            return true;
+        }
+        if (args.length == 4 && args[0].equalsIgnoreCase("classify")) {
+            try {
+                sender.sendMessage(decay.classifyAt(Integer.parseInt(args[1]),
+                        Integer.parseInt(args[2]), Integer.parseInt(args[3])));
+            } catch (NumberFormatException ex) {
+                sender.sendMessage("usage: /decay classify <x> <y> <z>");
+            }
+            return true;
+        }
         sender.sendMessage("decay: " + decay.stats());
         return true;
     }

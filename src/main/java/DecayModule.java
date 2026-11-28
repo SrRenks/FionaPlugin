@@ -51,12 +51,26 @@ public final class DecayModule implements EcoModule, Listener {
     /** String key "world:x:y:z" -> block debt, in placement order. */
     private final Map<String, Strain> registered = new LinkedHashMap<>();
 
+    private final StructureTracker structures = new StructureTracker();
+    private boolean houseDetection = true;
+    private double houseProtection = 0.3;
     private BukkitTask task;
+    private BukkitTask crackTask;
+    private final Map<String, Integer> crackStage = new java.util.HashMap<>();
     private boolean listening;
     private boolean enabled;
     private long intervalSeconds = DEFAULT_INTERVAL_SECONDS;
     private double damagePerHit = DEFAULT_DAMAGE_PER_HIT;
     private long broken;
+    private long cracksSent;
+    private long lastSave;
+    private String decorativeMode = "cosmetic";
+    private double cosmeticChance = 0.005;
+    private long cosmeticWear;
+    private double repairPerClay = 0.25;
+    private long maxHouseVolume = 32768L;
+    private long repaired;
+    private final java.util.Random rng = new java.util.Random();
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
@@ -89,6 +103,12 @@ public final class DecayModule implements EcoModule, Listener {
                     + " invalid, using " + DEFAULT_DAMAGE_PER_HIT);
         }
 
+        houseDetection = cfg.getBoolean("decay.house-detection", true);
+        houseProtection = cfg.getDouble("decay.house-protection", 0.3);
+        decorativeMode = cfg.getString("decay.decorative", "cosmetic");
+        cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
+        repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
+        maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         listening = true;
         long ticks = intervalSeconds * 20L;
@@ -96,9 +116,58 @@ public final class DecayModule implements EcoModule, Listener {
             @Override
             public void run() { sweep(); }
         }.runTaskTimer(plugin, ticks, ticks);
+        crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::renderCracks, 20L, 20L);
+        loadState();
+        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
+            if (System.currentTimeMillis() - lastSave > 60_000) saveState();
+        }, 1200L, 1200L);
         enabled = true;
         plugin.getLogger().info("Decay: enabled (interval " + intervalSeconds + "s, damage/sweep "
-                + damagePerHit + ")");
+                + damagePerHit + ", decorative=" + decorativeMode + ", house=" + houseDetection + ")");
+    }
+
+    private void saveState() {
+        try {
+            org.bukkit.configuration.file.YamlConfiguration y = new org.bukkit.configuration.file.YamlConfiguration();
+            for (Strain s : registered.values()) {
+                String path = "blocks." + s.world + ":" + s.x + ":" + s.y + ":" + s.z;
+                y.set(path + ".material", s.material.name());
+                y.set(path + ".kind", s.kind);
+                y.set(path + ".damage", s.damage);
+            }
+            java.io.File f = new java.io.File(plugin.getDataFolder(), "decay-state.yml");
+            f.getParentFile().mkdirs();
+            y.save(f);
+            lastSave = System.currentTimeMillis();
+        } catch (Exception ex) {
+            plugin.getLogger().warning("Decay: save failed " + ex.getMessage());
+        }
+    }
+
+    private void loadState() {
+        java.io.File f = new java.io.File(plugin.getDataFolder(), "decay-state.yml");
+        if (!f.isFile()) return;
+        try {
+            org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
+            org.bukkit.configuration.ConfigurationSection root = y.getConfigurationSection("blocks");
+            if (root == null) return;
+            for (String k : root.getKeys(false)) {
+                String[] p = k.split(":");
+                if (p.length != 4) continue;
+                int x = Integer.parseInt(p[1]), yy = Integer.parseInt(p[2]), z = Integer.parseInt(p[3]);
+                Material m = Material.matchMaterial(root.getString(k + ".material", "OAK_PLANKS"));
+                if (m == null) continue;
+                Strain s = new Strain(p[0], x, yy, z, m, root.getInt(k + ".kind", 0));
+                s.damage = root.getDouble(k + ".damage", 0);
+                registered.put(k, s);
+                structures.add(x, yy, z);
+            }
+            for (StructureTracker.Cluster c : structures.clusters().values()) classify(c, plugin.getServer().getWorlds().get(0));
+            plugin.getLogger().info("Decay: restored " + registered.size() + " blocks, "
+                    + structures.clusterCount() + " structures");
+        } catch (Exception ex) {
+            plugin.getLogger().warning("Decay: load failed " + ex.getMessage());
+        }
     }
 
     @Override
@@ -107,11 +176,15 @@ public final class DecayModule implements EcoModule, Listener {
             task.cancel();
             task = null;
         }
+        if (crackTask != null) {
+            crackTask.cancel();
+            crackTask = null;
+        }
         if (listening) {
             HandlerList.unregisterAll(this);
             listening = false;
         }
-        if (enabled) plugin.getLogger().info("Decay: disabled — " + stats());
+        if (enabled) { saveState(); plugin.getLogger().info("Decay: disabled — " + stats()); }
         enabled = false;
         // Registry and accumulated damage are in memory on purpose: disable/enable
         // in the same JVM resumes where it stopped. A restart resets them.
@@ -122,6 +195,8 @@ public final class DecayModule implements EcoModule, Listener {
     public void onPlace(BlockPlaceEvent e) {
         if (!enabled) return;
         Block b = e.getBlockPlaced();
+        structures.add(b.getX(), b.getY(), b.getZ());
+        maybeClassify(b);
         int kind = kindOf(b.getType());
         if (kind < 0) return;
         String world = b.getWorld().getName();
@@ -129,10 +204,68 @@ public final class DecayModule implements EcoModule, Listener {
                 new Strain(world, b.getX(), b.getY(), b.getZ(), b.getType(), kind));
     }
 
+    @EventHandler(ignoreCancelled = true)
+    public void onBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        if (!enabled) return;
+        Block b = e.getBlock();
+        structures.remove(b.getX(), b.getY(), b.getZ());
+        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        if (c != null && c.house) classify(c, b.getWorld());
+    }
+
     /**
      * Uma varredura = um hit. Itera sobre snapshot das chaves porque
      * breakNaturally() fires events that may touch the registry.
      */
+    /** Reclassifies the cluster after a placement, bounded by volume. */
+    private void maybeClassify(Block b) {
+        if (!houseDetection) return;
+        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        if (c == null || c.volume() < 8 || c.volume() % 4 != 0) return;
+        classify(c, b.getWorld());
+    }
+
+    private void classify(StructureTracker.Cluster c, World world) {
+        long volume = (long) (c.maxX - c.minX + 1) * (c.maxY - c.minY + 1) * (c.maxZ - c.minZ + 1);
+        if (volume > maxHouseVolume) { c.house = false; return; }
+        HouseClassifier.Grid grid = (x, y, z) -> structural(world.getBlockAt(x, y, z));
+        c.house = HouseClassifier.isHouse(grid, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ);
+        plugin.getLogger().info("Decay classify " + HouseClassifier.explain(grid, c.minX, c.minY,
+                c.minZ, c.maxX, c.maxY, c.maxZ) + " house=" + c.house
+                + " sample=" + world.getBlockAt(c.minX, c.minY, c.minZ).getType()
+                + "/" + world.getBlockAt((c.minX + c.maxX) / 2, c.minY, (c.minZ + c.maxZ) / 2).getType()
+                + "/" + world.getBlockAt((c.minX + c.maxX) / 2, c.maxY + 1, (c.minZ + c.maxZ) / 2).getType()
+                + "/" + world.getBlockAt((c.minX + c.maxX) / 2, c.minY - 1, (c.minZ + c.maxZ) / 2).getType());
+    }
+
+    /** Decoration blocks do not count as walls, floors or roofs. */
+    private static boolean structural(Block b) {
+        org.bukkit.Material m = b.getType();
+        if (!m.isSolid()) return false;
+        String n = m.name();
+        if (n.endsWith("_FENCE") || n.endsWith("_FENCE_GATE") || n.endsWith("_SIGN")
+                || n.endsWith("_WALL_SIGN") || n.endsWith("_HANGING_SIGN") || n.endsWith("_BANNER")
+                || n.endsWith("_CARPET") || n.endsWith("_BUTTON") || n.endsWith("_PRESSURE_PLATE")
+                || n.endsWith("_TRAPDOOR") || n.contains("FLOWER_POT") || n.endsWith("_TORCH")
+                || n.endsWith("LANTERN") || n.endsWith("_CHAIN") || n.equals("CHAIN")) return false;
+        return true;
+    }
+
+    /** true quando o bloco pertence a uma estrutura classificada como casa. */
+    public boolean houseAt(int x, int y, int z) {
+        StructureTracker.Cluster c = structures.at(x, y, z);
+        return c != null && c.house;
+    }
+
+    /** Command helper: prints the cluster data for a position. */
+    public String classifyAt(int x, int y, int z) {
+        StructureTracker.Cluster c = structures.at(x, y, z);
+        if (c == null) return "no structure at " + x + "," + y + "," + z;
+        classify(c, plugin.getServer().getWorlds().get(0));
+        return "volume=" + c.volume() + " bbox=" + c.minX + "," + c.minY + "," + c.minZ
+                + ".." + c.maxX + "," + c.maxY + "," + c.maxZ + " house=" + c.house;
+    }
+
     private void sweep() {
         if (registered.isEmpty()) return;
         for (String key : new ArrayList<>(registered.keySet())) {
@@ -140,8 +273,16 @@ public final class DecayModule implements EcoModule, Listener {
             if (s == null) continue;
             Block b = liveBlock(key, s);
             if (b == null) continue;
+            DecayPolicy.Kind policy = policyKind(b);
+            if (policy == DecayPolicy.Kind.NONE) { registered.remove(key); continue; }
+            if (policy == DecayPolicy.Kind.COSMETIC) {
+                if (rng.nextDouble() < cosmeticChance) cosmeticWear(b);
+                continue;
+            }
             float rate = rateAt(b, s.kind);
+            double before = s.damage;
             s.damage += damagePerHit * rate;
+            if (houseDetection && houseAt(s.x, s.y, s.z)) houseDamage(key, s, b, before);
             if (s.damage >= 1.0) breakNow(key, s, b, rate);
         }
     }
@@ -164,7 +305,109 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
     /** rate do biome core; negativo/NaN viram 0 (congela em vez de "curar"). */
+    /** Policy for a registered block: redstone exempt, houses structural, decoration cosmetic. */
+    public DecayPolicy.Kind policyKind(Block b) {
+        return DecayPolicy.classify(houseAt(b.getX(), b.getY(), b.getZ()), touchesRedstone(b), decorativeMode);
+    }
+
+    private static boolean touchesRedstone(Block b) {
+        if (DecayPolicy.isRedstone(b.getType().name())) return true;
+        for (org.bukkit.block.BlockFace f : new org.bukkit.block.BlockFace[]{
+                org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH,
+                org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST,
+                org.bukkit.block.BlockFace.UP, org.bukkit.block.BlockFace.DOWN}) {
+            if (DecayPolicy.isRedstone(b.getRelative(f).getType().name())) return true;
+        }
+        return false;
+    }
+
+    /** Cosmetic wear: vines and cobwebs, never destruction. */
+    private void cosmeticWear(Block b) {
+        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        int placed = c == null ? 0 : Disrepair.place(b.getWorld(), c, 1, 1);
+        if (placed == 0) placed = Disrepair.cosmetic(b.getWorld(), b, rng);
+        if (placed > 0) cosmeticWear++;
+    }
+
+    /** Vines and cobwebs appear when a house crosses 25/50/75% damage. */
+    private void houseDamage(String key, Strain s, Block b, double before) {
+        boolean crossed = (before < 0.25 && s.damage >= 0.25)
+                || (before < 0.5 && s.damage >= 0.5) || (before < 0.75 && s.damage >= 0.75);
+        if (!crossed) return;
+        StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
+        if (c == null) return;
+        int volume = c.volume();
+        int placed = Disrepair.place(b.getWorld(), c,
+                Math.max(1, Disrepair.vinesFor(volume) / 3),
+                Math.max(1, Disrepair.websFor(volume) / 3));
+        plugin.getLogger().info("Decay disrepair at " + key + " placed=" + placed
+                + " damage=" + String.format("%.2f", s.damage));
+    }
+
+    /** Client-side crack overlay for damaged house blocks, refreshed every second. */
+    private void renderCracks() {
+        int sent = 0;
+        for (Map.Entry<String, Strain> e : registered.entrySet()) {
+            Strain s = e.getValue();
+            if (s.damage < 0.05 || sent > 200) continue;
+            if (!houseDetection || !houseAt(s.x, s.y, s.z)) continue;
+            World w = plugin.getServer().getWorld(s.world);
+            if (w == null || w.getPlayers().isEmpty()) continue;
+            Block b = w.getBlockAt(s.x, s.y, s.z);
+            float progress = (float) Math.min(0.9, Math.max(0.1, s.damage));
+            for (org.bukkit.entity.Player p : w.getPlayers()) {
+                if (p.getLocation().distanceSquared(b.getLocation()) > 4096) continue;
+                p.sendBlockDamage(b.getLocation(), progress);
+                sent++;
+                cracksSent++;
+            }
+        }
+    }
+
     private float rateAt(Block b, int kind) {
+        float base = rateAt0(b, kind);
+        base *= (float) exposureOf(b);
+        if (houseDetection && houseAt(b.getX(), b.getY(), b.getZ())) base *= (float) houseProtection;
+        return base;
+    }
+
+    /** Sky exposure: the topmost block of its column is open; anything below a roof or ground is sheltered. */
+    private static double exposureOf(Block b) {
+        int top = b.getWorld().getHighestBlockYAt(b.getX(), b.getZ());
+        if (b.getY() >= top) return 1.0;
+        return Exposure.factor(b.getLightFromSky());
+    }
+
+    /** Clay is the only repair material: right-click a damaged block with clay in hand. */
+    @EventHandler(ignoreCancelled = true)
+    public void onRepair(org.bukkit.event.player.PlayerInteractEvent e) {
+        if (!enabled || e.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        org.bukkit.inventory.ItemStack hand = e.getItem();
+        if (hand == null || hand.getType() != Material.CLAY_BALL || e.getClickedBlock() == null) return;
+        Block b = e.getClickedBlock();
+        Strain s = registered.get(key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
+        if (s == null || s.damage <= 0) return;
+        s.damage = Math.max(0, s.damage - repairPerClay);
+        if (hand.getAmount() > 1) hand.setAmount(hand.getAmount() - 1);
+        else e.getPlayer().getInventory().setItemInMainHand(null);
+        b.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.3, 0.3, 0.3, 0);
+        b.getWorld().playSound(b.getLocation(), org.bukkit.Sound.BLOCK_STONE_PLACE, 0.8f, 1.2f);
+        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        if (c != null && c.house) Disrepair.cleanOne(b.getWorld(), c);
+        repaired++;
+        plugin.getLogger().info("Decay repair at " + b.getX() + "," + b.getY() + "," + b.getZ()
+                + " damage=" + String.format("%.2f", s.damage));
+        e.setCancelled(true);
+    }
+
+    /** Test helper: current damage of a registered block, or -1. */
+    public double damageAt(int x, int y, int z) {
+        World w = plugin.getServer().getWorlds().get(0);
+        Strain s = registered.get(key(w.getName(), x, y, z));
+        return s == null ? -1 : s.damage;
+    }
+
+    private float rateAt0(Block b, int kind) {
         float rate = core == null ? 1.0f : core.decay(b.getBiome(), kind);
         return rate > 0.0f ? rate : 0.0f;
     }
@@ -182,7 +425,7 @@ public final class DecayModule implements EcoModule, Listener {
     }
 
     public String stats() {
-        return String.format(Locale.ROOT, "registered=%d broken=%d", registered.size(), broken);
+        return String.format(Locale.ROOT, "registered=%d broken=%d cracks=%d cosmetic=%d repaired=%d", registered.size(), broken, cracksSent, cosmeticWear, repaired);
     }
 
     /** 0 wood, 1 metal, 2 organic; -1 = does not decay. */
