@@ -12,7 +12,7 @@ review_cycle: "monthly"
 ## Status
 
 - [x] M0 - monorepo scaffold, module split, build and tests.
-- [ ] M1 - Core services: `ServerClock`, `SeasonService`, config, command framework.
+- [ ] M1 - Core services: `ServerClock` (done), `SeasonService` (done), config, command framework.
 - [ ] M2 - Decay: chunk debt, hotspot persistence, profiles, crack levels.
 - [ ] M3 - Fauna, Flora and Sprout splits; two-bot test; drought per day.
 - [ ] M4 - CoreProtect adapter, CI and docs.

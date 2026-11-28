@@ -6,6 +6,7 @@ import java.io.File;
 /** Core: carrega as tabelas de bioma e publica a API no ServicesManager. */
 public final class FionaCorePlugin extends JavaPlugin implements org.bukkit.command.CommandExecutor {
     private final BiomeCore core = new BiomeCore();
+    private final CoreClock clock = new CoreClock();
 
     @Override
     public void onEnable() {
@@ -16,6 +17,9 @@ public final class FionaCorePlugin extends JavaPlugin implements org.bukkit.comm
         boolean sprout = core.load("sprout", new File(dir, "sprout.yml"), new File(dir, "sprout-cache.bin"), "sprout", false);
         boolean decay = core.loadDecay(new File(dir, "decay.yml"));
         getServer().getServicesManager().register(BiomeService.class, core, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(ServerClock.class, clock, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(SeasonService.class, new NoopSeasonService(), this, ServicePriority.Normal);
+        getServer().getScheduler().runTaskTimer(this, () -> clock.advance(20L), 20L, 20L);
         java.util.Objects.requireNonNull(getCommand("fiona")).setExecutor(this);
         getLogger().info("Core: fauna=" + fauna + " flora=" + flora + " sprout=" + sprout + " decay=" + decay);
     }
@@ -26,7 +30,8 @@ public final class FionaCorePlugin extends JavaPlugin implements org.bukkit.comm
         sender.sendMessage("Fiona: fauna=" + core.loaded("fauna") + " flora=" + core.loaded("flora")
                 + " sprout=" + core.loaded("sprout") + " decay-load=" + core.hasDecay()
                 + " biomes=" + core.biomeCount() + " species=" + core.speciesCount()
-                + " plugins=" + getServer().getPluginManager().getPlugins().length);
+                + " plugins=" + getServer().getPluginManager().getPlugins().length
+                + " clock=" + clock.ticks() + "t season=" + Season.NONE);
         return true;
     }
 }

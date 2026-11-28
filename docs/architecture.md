@@ -35,7 +35,7 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 2. A periodic sweep adds damage based on biome, exposure, profile and care.
 3. Damage opens a hotspot; signals appear and the player removes them.
 4. The crack network grows; clay repairs it.
-5. `core` publishes biome data and the server clock to every module.
+5. `core` publishes biome data, the server clock and a no-op `SeasonService` to every module.
 
 ## Seasons
 
