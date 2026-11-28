@@ -80,6 +80,8 @@ public final class DecayModule implements EcoModule, Listener {
     private boolean particlesEnabled = true;
     private boolean simulating;
     private long clockTicks;
+    private int pistonBudget;
+    private static final int PISTON_BUDGET = 200;
     private final java.util.Random rng = new java.util.Random();
 
     public DecayModule(JavaPlugin plugin, BiomeService core) {
@@ -133,6 +135,7 @@ public final class DecayModule implements EcoModule, Listener {
         hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::advanceHotspots, 80L, 80L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> clockTicks += 20L, 20L, 20L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, this::flushDirty, 100L, 100L);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, () -> pistonBudget = 0, 1L, 1L);
         loadState();
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
             if (System.currentTimeMillis() - lastSave > 60_000) saveState();
@@ -258,6 +261,7 @@ public final class DecayModule implements EcoModule, Listener {
     @EventHandler(ignoreCancelled = true)
     public void onPistonExtend(org.bukkit.event.block.BlockPistonExtendEvent e) {
         if (movesSignal(e.getBlocks())) { e.setCancelled(true); return; }
+        if (!pistonBudget(e.getBlocks().size())) { e.setCancelled(true); return; }
         moveAll(e.getBlocks(), e.getDirection());
     }
 
@@ -265,7 +269,15 @@ public final class DecayModule implements EcoModule, Listener {
     public void onPistonRetract(org.bukkit.event.block.BlockPistonRetractEvent e) {
         if (!e.isSticky()) return;
         if (movesSignal(e.getBlocks())) { e.setCancelled(true); return; }
+        if (!pistonBudget(e.getBlocks().size())) { e.setCancelled(true); return; }
         moveAll(e.getBlocks(), e.getDirection().getOppositeFace());
+    }
+
+    /** A piston clock cannot move thousands of blocks per tick without being cancelled. */
+    private boolean pistonBudget(int moves) {
+        if (pistonBudget + moves > PISTON_BUDGET) return false;
+        pistonBudget += moves;
+        return true;
     }
 
     /** Special vines and cobwebs cannot be pushed: a piston clock would launder the counter. */
@@ -329,6 +341,13 @@ public final class DecayModule implements EcoModule, Listener {
         if (volume > maxHouseVolume) { c.house = false; return; }
         HouseClassifier.Grid grid = (x, y, z) -> structural(world.getBlockAt(x, y, z));
         c.house = HouseClassifier.isHouse(grid, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ);
+        if (c.house) c.wasHouse = true;
+        int redstone = 0;
+        for (Long bk : c.blocks.keySet()) {
+            int[] bp = HouseClassifier.unkey(bk);
+            if (DecayPolicy.isRedstone(world.getBlockAt(bp[0], bp[1], bp[2]).getType().name())) redstone++;
+        }
+        c.redstoneRatio = c.volume() == 0 ? 0 : (double) redstone / c.volume();
         plugin.getLogger().info("Decay classify " + HouseClassifier.explain(grid, c.minX, c.minY,
                 c.minZ, c.maxX, c.maxY, c.maxZ) + " house=" + c.house
                 + " sample=" + world.getBlockAt(c.minX, c.minY, c.minZ).getType()
@@ -353,7 +372,7 @@ public final class DecayModule implements EcoModule, Listener {
     /** true quando o bloco pertence a uma estrutura classificada como casa. */
     public boolean houseAt(int x, int y, int z) {
         StructureTracker.Cluster c = structures.at(x, y, z);
-        return c != null && c.house;
+        return c != null && (c.house || c.wasHouse);
     }
 
     /** Command helper: prints the cluster data for a position. */
@@ -406,7 +425,10 @@ public final class DecayModule implements EcoModule, Listener {
     /** rate do biome core; negativo/NaN viram 0 (congela em vez de "curar"). */
     /** Policy for a registered block: redstone exempt, houses structural, decoration cosmetic. */
     public DecayPolicy.Kind policyKind(Block b) {
-        return DecayPolicy.classify(houseAt(b.getX(), b.getY(), b.getZ()), touchesRedstone(b), decorativeMode);
+        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        boolean redstone = touchesRedstone(b);
+        if (redstone && c != null && c.redstoneRatio > 0.3) redstone = false;
+        return DecayPolicy.classify(c != null && (c.house || c.wasHouse), redstone, decorativeMode);
     }
 
     private static boolean touchesRedstone(Block b) {
