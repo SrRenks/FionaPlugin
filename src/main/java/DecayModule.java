@@ -257,12 +257,25 @@ public final class DecayModule implements EcoModule, Listener {
      */
     @EventHandler(ignoreCancelled = true)
     public void onPistonExtend(org.bukkit.event.block.BlockPistonExtendEvent e) {
+        if (movesSignal(e.getBlocks())) { e.setCancelled(true); return; }
         moveAll(e.getBlocks(), e.getDirection());
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPistonRetract(org.bukkit.event.block.BlockPistonRetractEvent e) {
-        if (e.isSticky()) moveAll(e.getBlocks(), e.getDirection().getOppositeFace());
+        if (!e.isSticky()) return;
+        if (movesSignal(e.getBlocks())) { e.setCancelled(true); return; }
+        moveAll(e.getBlocks(), e.getDirection().getOppositeFace());
+    }
+
+    /** Special vines and cobwebs cannot be pushed: a piston clock would launder the counter. */
+    private boolean movesSignal(java.util.List<Block> blocks) {
+        for (Block b : blocks) {
+            for (Hotspot h : hotspots.values()) {
+                if (h.signals().containsKey(Hotspot.key(b.getX(), b.getY(), b.getZ()))) return true;
+            }
+        }
+        return false;
     }
 
     /** Carries the damage debt when a piston moves a tracked block. */
