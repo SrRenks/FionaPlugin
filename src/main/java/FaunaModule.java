@@ -423,22 +423,26 @@ public final class FaunaModule implements Listener, EcoModule {
                     delta, org.bukkit.attribute.AttributeModifier.Operation.ADD_NUMBER));
     }
 
+    private int rideLogTick = 0;
+
     @EventHandler
-    public void onVehicleMove(org.bukkit.event.vehicle.VehicleMoveEvent e) {
-        if (!(e.getVehicle() instanceof org.bukkit.entity.Horse horse)) return;
-        if (horse.getPassengers().isEmpty()) return;
+    public void onPlayerMove(org.bukkit.event.player.PlayerMoveEvent e) {
+        org.bukkit.entity.Entity vehicle = e.getPlayer().getVehicle();
+        if (!(vehicle instanceof org.bukkit.entity.Horse horse)) return;
         Animal a = animals.computeIfAbsent(horse.getUniqueId(), key -> newAnimal());
         double dx = e.getTo().getX() - e.getFrom().getX();
         double dz = e.getTo().getZ() - e.getFrom().getZ();
-        boolean moving = Math.hypot(dx, dz) > 0.05;
+        boolean moving = Math.hypot(dx, dz) > 0.02;
         if (moving) {
-            if (a.saturation > 0) a.saturation = Math.max(0, a.saturation - 0.01);
-            else a.vigor = Math.max(0.2, a.vigor - 0.005);
+            if (a.saturation > 0) a.saturation = Math.max(0, a.saturation - 0.005);
+            else a.vigor = Math.max(0.2, a.vigor - 0.002);
         }
         double factor = 0.75 + 0.25 * a.saturation + 0.20 * a.vigor;
         rideTick(horse, factor);
-        log("{\"ev\":\"ride\",\"sat\":" + String.format("%.2f", a.saturation)
-                + ",\"vig\":" + String.format("%.2f", a.vigor) + ",\"factor\":" + String.format("%.2f", factor) + "}");
+        if (++rideLogTick % 20 == 0 || factor < 0.8)
+            log("{\"ev\":\"ride\",\"sat\":" + String.format("%.2f", a.saturation)
+                    + ",\"vig\":" + String.format("%.2f", a.vigor)
+                    + ",\"factor\":" + String.format("%.2f", factor) + "}");
     }
 
     // ---------- produtos ----------
