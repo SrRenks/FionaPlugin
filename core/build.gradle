@@ -16,6 +16,13 @@ dependencies {
     compileOnly 'io.papermc.paper:paper-api:26.3.build.263-stable'
 }
 
+// api is a library, not a plugin, so the core jar carries its classes for the
+// feature plugins; otherwise a clean server fails on BiomeService/ServerClock.
+tasks.named('jar') {
+    from project(':api').sourceSets.main.output
+    dependsOn ':api:classes'
+}
+
 processResources {
     filesMatching('plugin.yml') { expand(version: project.version) }
 }
