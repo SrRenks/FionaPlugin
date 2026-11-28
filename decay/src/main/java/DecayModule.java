@@ -81,6 +81,7 @@ public final class DecayModule implements EcoModule, Listener {
     private long maxHouseVolume = 32768L;
     private long repaired;
     private long particles;
+    private DecayAudit audit;
     private boolean particlesEnabled = true;
     private boolean simulating;
     private long localOffset;
@@ -599,6 +600,7 @@ public final class DecayModule implements EcoModule, Listener {
                 registered.remove(nk);
                 structures.remove(n.getX(), n.getY(), n.getZ());
                 Material was = n.getType();
+                if (audit != null) audit.removal(n.getState());
                 n.setType(Material.AIR, false);
                 if (kindOf(was) >= 0) this.broken++;
                 breakChain(n, depth + 1);
@@ -778,11 +780,13 @@ public final class DecayModule implements EcoModule, Listener {
 
     /** Tries to break; if another plugin cancels, keeps the debt capped at 1.0. */
     private void breakNow(String key, Strain s, Block b, float rate) {
+        org.bukkit.block.BlockState before = b.getState();
         breakChain(b, 0);
         if (!b.breakNaturally()) {
             if (s.damage > 1.0) s.damage = 1.0;   // no infinite debt
             return;
         }
+        if (audit != null) audit.removal(before);
         registered.remove(key);
         structures.remove(s.x, s.y, s.z);
         broken++;
@@ -892,6 +896,40 @@ public final class DecayModule implements EcoModule, Listener {
             }
             hotspots.put(h.clusterId, h);
         }
+    }
+
+    public void setAudit(DecayAudit audit) {
+        this.audit = audit;
+    }
+
+    /** Reconciles the registry with the world after a rollback. */
+    public String resync(World world, int centerX, int centerZ, int radius) {
+        int restored = 0, pruned = 0;
+        int r2 = radius * radius;
+        for (String key : new ArrayList<>(registered.keySet())) {
+            Strain s = registered.get(key);
+            if (s == null || !s.world.equals(world.getName())) continue;
+            int dx = s.x - centerX, dz = s.z - centerZ;
+            if (dx * dx + dz * dz > r2) continue;
+            if (!world.isChunkLoaded(s.x >> 4, s.z >> 4)) continue;
+            Block b = world.getBlockAt(s.x, s.y, s.z);
+            if (b.getType() == s.material) continue;
+            if (b.getType().isAir()) {
+                registered.remove(key);
+                structures.remove(s.x, s.y, s.z);
+                pruned++;
+            } else {
+                int kind = kindOf(b.getType());
+                if (kind < 0) kind = 3;
+                Strain fresh = new Strain(s.world, s.x, s.y, s.z, b.getType(), kind);
+                fresh.lastTick = nowTicks();
+                registered.put(key, fresh);
+                restored++;
+            }
+        }
+        saveState();
+        return "resync restored=" + restored + " pruned=" + pruned + " " + stats()
+                + (audit == null ? "" : " " + audit.stats());
     }
 
     public String stats() {
