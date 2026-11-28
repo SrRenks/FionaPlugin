@@ -74,6 +74,9 @@ public final class DecayModule implements EcoModule, Listener {
     private double junkMultiplier = 2.0;
     private long cosmeticWear;
     private double repairPerClay = 0.25;
+    private double crackLevelDamage = 0.1;
+    private int repairLevelsPerClay = 2;
+    private final Map<Integer, Long> repairCooldown = new java.util.HashMap<>();
     private long maxHouseVolume = 32768L;
     private long repaired;
     private long particles;
@@ -123,6 +126,8 @@ public final class DecayModule implements EcoModule, Listener {
         particlesEnabled = cfg.getBoolean("decay.particles", true);
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
+        crackLevelDamage = Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1));
+        repairLevelsPerClay = Math.max(1, cfg.getInt("decay.repair-levels-per-clay", 2));
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         listening = true;
@@ -629,6 +634,23 @@ public final class DecayModule implements EcoModule, Listener {
         return Exposure.factor(b.getLightFromSky());
     }
 
+    /** Spreads the clay over the worst blocks of the crack; returns how many it touched. */
+    private int repairWorst(StructureTracker.Cluster c, Block clicked) {
+        if (c == null) return 0;
+        java.util.List<Strain> strains = new java.util.ArrayList<>();
+        for (Long bk : c.blocks.keySet()) {
+            int[] p = HouseClassifier.unkey(bk);
+            Strain st = registered.get(key(clicked.getWorld().getName(), p[0], p[1], p[2]));
+            if (st != null) strains.add(st);
+        }
+        if (strains.isEmpty()) return 0;
+        double[] damage = new double[strains.size()];
+        for (int i = 0; i < strains.size(); i++) damage[i] = strains.get(i).damage;
+        int[] picks = CrackRepair.worstFirst(damage, repairLevelsPerClay, crackLevelDamage);
+        for (int i : picks) strains.get(i).damage = Math.max(0, strains.get(i).damage - crackLevelDamage);
+        return picks.length;
+    }
+
     /** Clay is the only repair material: right-click a damaged block with clay in hand. */
     @EventHandler(ignoreCancelled = true)
     public void onRepair(org.bukkit.event.player.PlayerInteractEvent e) {
@@ -636,19 +658,37 @@ public final class DecayModule implements EcoModule, Listener {
         org.bukkit.inventory.ItemStack hand = e.getItem();
         if (hand == null || hand.getType() != Material.CLAY_BALL || e.getClickedBlock() == null) return;
         Block b = e.getClickedBlock();
+        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
         Strain s = registered.get(key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
         if (s == null || s.damage <= 0) return;
-        s.damage = Math.max(0, s.damage - repairPerClay);
+        if (c != null && nowTicks() < repairCooldown.getOrDefault(c.id, 0L)) return;
+        if (c != null) repairCooldown.put(c.id, nowTicks() + 12L);
+        int repairedBlocks = repairWorst(c, b);
+        if (repairedBlocks == 0) s.damage = Math.max(0, s.damage - repairPerClay);
         if (hand.getAmount() > 1) hand.setAmount(hand.getAmount() - 1);
         else e.getPlayer().getInventory().setItemInMainHand(null);
-        b.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, b.getLocation().add(0.5, 0.5, 0.5), 6, 0.3, 0.3, 0.3, 0);
-        b.getWorld().playSound(b.getLocation(), org.bukkit.Sound.BLOCK_STONE_PLACE, 0.8f, 1.2f);
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        b.getWorld().spawnParticle(org.bukkit.Particle.TRIAL_SPAWNER_DETECTION,
+                b.getLocation().add(0.5, 0.5, 0.5), 6, 0.3, 0.3, 0.3, 0);
+        b.getWorld().playSound(b.getLocation(), org.bukkit.Sound.BLOCK_ANVIL_USE, 1.0f, 1.0f);
         if (c != null && c.house) Disrepair.cleanOne(b.getWorld(), c);
+        if (c != null && crackCleared(c)) {
+            b.getWorld().spawnParticle(org.bukkit.Particle.TRIAL_SPAWNER_DETECTION_OMINOUS,
+                    b.getLocation().add(0.5, 0.5, 0.5), 12, 0.4, 0.4, 0.4, 0);
+            b.getWorld().playSound(b.getLocation(), org.bukkit.Sound.ENTITY_ELDER_GUARDIAN_HURT, 1.4f, 0.8f);
+        }
         repaired++;
         plugin.getLogger().info("Decay repair at " + b.getX() + "," + b.getY() + "," + b.getZ()
                 + " damage=" + String.format("%.2f", s.damage));
         e.setCancelled(true);
+    }
+
+    private boolean crackCleared(StructureTracker.Cluster c) {
+        for (Long bk : c.blocks.keySet()) {
+            int[] p = HouseClassifier.unkey(bk);
+            Strain st = registered.get(key(plugin.getServer().getWorlds().get(0).getName(), p[0], p[1], p[2]));
+            if (st != null && st.damage >= crackLevelDamage) return false;
+        }
+        return true;
     }
 
     /** Test helper: current damage of a registered block, or -1. */
