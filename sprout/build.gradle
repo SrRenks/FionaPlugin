@@ -1,0 +1,29 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.fiona'
+version = '0.1.0'
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = uri('https://repo.papermc.io/repository/maven-public/') }
+}
+
+dependencies {
+    compileOnly files('libs/core-api.jar')
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.263-stable'
+}
+
+processResources {
+    filesMatching('plugin.yml') { expand(version: project.version) }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}

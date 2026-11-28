@@ -1,0 +1,8 @@
+name: FionaSprout
+version: 0.1
+main: SproutPlugin
+api-version: '1.21'
+depend: [FionaCore]
+commands:
+  sprout:
+    description: Sprout stats
