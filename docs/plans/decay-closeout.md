@@ -15,7 +15,7 @@ Two deliverables: split `DecayModule` by responsibility and run the fast-forward
 
 | Step | Extract | Keeps |
 |---|---|---|
-| 1 | `ChunkDebt` and the chunk queue | `applyStrain`, `processChunkQueue`, `playersIn`, elapsed math |
+| 1 | `ChunkDebt` and the chunk queue | `applyStrain`, `processChunkQueue`, `playersIn`, elapsed math; `Strain` extracted first (done) |
 | 2 | `HotspotManager` | `advanceHotspots`, signal TTL, ruin entities, particles |
 | 3 | `CrackRenderer` | `renderCracks` plus the network overlay |
 | 4 | `DecayPersistence` | `saveState`, `loadState`, hotspot serialization |
