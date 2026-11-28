@@ -1,0 +1,68 @@
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * One decaying structure enters a hotspot phase: the plugin spawns special
+ * vines and cobwebs (inside and outside) as a warning. Each signal the player
+ * removes by hand cancels one warning; when the number of standing signals
+ * reaches {@code needed}, the crack starts.
+ */
+public final class Hotspot {
+    public final int clusterId;
+    public final int minX, minY, minZ, maxX, maxY, maxZ;
+    public final int needed;
+    private final Map<Long, Integer> signals = new LinkedHashMap<>(); // pos -> 0 vine, 1 cobweb
+    private int placed;
+    private int removed;
+    private boolean cracked;
+    private boolean closed;
+    private int blockedSpawns;
+
+    public Hotspot(int clusterId, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int needed) {
+        this.clusterId = clusterId;
+        this.minX = minX; this.minY = minY; this.minZ = minZ;
+        this.maxX = maxX; this.maxY = maxY; this.maxZ = maxZ;
+        this.needed = Math.max(2, needed);
+    }
+
+    public void addSignal(int x, int y, int z, int type) {
+        signals.put(key(x, y, z), type);
+        placed++;
+    }
+
+    /** Signal removed by a player hand; returns true when it was a known signal. */
+    public boolean removeByPlayer(int x, int y, int z) {
+        if (signals.remove(key(x, y, z)) == null) return false;
+        removed++;
+        if (!cracked && signals.size() < needed) closed = true;
+        return true;
+    }
+
+    /** Signal vanished without a player break (explosion, water, piston): anti-bypass. */
+    public boolean lostWithoutPlayer(int x, int y, int z) {
+        return signals.remove(key(x, y, z)) != null;
+    }
+
+    public void blockedSpawn() { blockedSpawns++; }
+
+    /** A blocked spot is not a free pass: after three blocks the crack starts anyway. */
+    public boolean crackedByBypass() { return blockedSpawns >= 3; }
+
+    public int standing() { return signals.size(); }
+    public int placed() { return placed; }
+    public int removed() { return removed; }
+    public boolean cracked() { return cracked; }
+    public void markCracked() { cracked = true; }
+    public boolean closed() { return closed; }
+    public Map<Long, Integer> signals() { return signals; }
+
+    public String stats() {
+        return "hotspot cluster=" + clusterId + " sinais=" + signals.size() + "/" + needed
+                + " removidos=" + removed + " colocados=" + placed
+                + (cracked ? " RACHADURA" : closed ? " resolvido" : "");
+    }
+
+    static long key(int x, int y, int z) {
+        return HouseClassifier.key(x, y, z);
+    }
+}

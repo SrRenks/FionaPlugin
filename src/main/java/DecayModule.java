@@ -56,6 +56,9 @@ public final class DecayModule implements EcoModule, Listener {
     private double houseProtection = 0.3;
     private BukkitTask task;
     private BukkitTask crackTask;
+    private BukkitTask hotspotTask;
+    private final java.util.Map<Integer, Hotspot> hotspots = new java.util.HashMap<>();
+    private final java.util.Set<Long> seenSignals = new java.util.HashSet<>();
     private final Map<String, Integer> crackStage = new java.util.HashMap<>();
     private boolean listening;
     private boolean enabled;
@@ -66,6 +69,8 @@ public final class DecayModule implements EcoModule, Listener {
     private long lastSave;
     private String decorativeMode = "cosmetic";
     private double cosmeticChance = 0.005;
+    private double decorativeProtection = 0.15;
+    private double junkMultiplier = 2.0;
     private long cosmeticWear;
     private double repairPerClay = 0.25;
     private long maxHouseVolume = 32768L;
@@ -105,7 +110,9 @@ public final class DecayModule implements EcoModule, Listener {
 
         houseDetection = cfg.getBoolean("decay.house-detection", true);
         houseProtection = cfg.getDouble("decay.house-protection", 0.3);
-        decorativeMode = cfg.getString("decay.decorative", "cosmetic");
+        decorativeMode = cfg.getString("decay.decorative", "normal");
+        decorativeProtection = cfg.getDouble("decay.decorative-protection", 0.15);
+        junkMultiplier = cfg.getDouble("decay.junk-multiplier", 2.0);
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
@@ -117,6 +124,7 @@ public final class DecayModule implements EcoModule, Listener {
             public void run() { sweep(); }
         }.runTaskTimer(plugin, ticks, ticks);
         crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::renderCracks, 20L, 20L);
+        hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, this::advanceHotspots, 80L, 80L);
         loadState();
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> {
             if (System.currentTimeMillis() - lastSave > 60_000) saveState();
@@ -180,6 +188,10 @@ public final class DecayModule implements EcoModule, Listener {
             crackTask.cancel();
             crackTask = null;
         }
+        if (hotspotTask != null) {
+            hotspotTask.cancel();
+            hotspotTask = null;
+        }
         if (listening) {
             HandlerList.unregisterAll(this);
             listening = false;
@@ -208,6 +220,19 @@ public final class DecayModule implements EcoModule, Listener {
     public void onBreak(org.bukkit.event.block.BlockBreakEvent e) {
         if (!enabled) return;
         Block b = e.getBlock();
+        for (Hotspot h : hotspots.values()) {
+            if (h.removeByPlayer(b.getX(), b.getY(), b.getZ())) {
+                if (e.getPlayer() != null)
+                    e.getPlayer().sendActionBar(net.kyori.adventure.text.Component.text(
+                            "Sinal removido " + h.standing() + "/" + h.needed));
+                b.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, b.getLocation().add(0.5, 0.5, 0.5),
+                        6, 0.3, 0.3, 0.3, 0);
+                b.getWorld().playSound(b.getLocation(), org.bukkit.Sound.BLOCK_CAVE_VINES_BREAK, 0.7f, 1.0f);
+                plugin.getLogger().info("Decay signal removed " + h.stats());
+                if (h.closed()) plugin.getLogger().info("Decay hotspot resolved " + h.stats());
+                return;
+            }
+        }
         structures.remove(b.getX(), b.getY(), b.getZ());
         StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
         if (c != null && c.house) classify(c, b.getWorld());
@@ -329,19 +354,62 @@ public final class DecayModule implements EcoModule, Listener {
         if (placed > 0) cosmeticWear++;
     }
 
-    /** Vines and cobwebs appear when a house crosses 25/50/75% damage. */
+    /** Damage crossing 25% opens a hotspot: special signals warn of the coming crack. */
     private void houseDamage(String key, Strain s, Block b, double before) {
-        boolean crossed = (before < 0.25 && s.damage >= 0.25)
-                || (before < 0.5 && s.damage >= 0.5) || (before < 0.75 && s.damage >= 0.75);
+        boolean crossed = before < 0.25 && s.damage >= 0.25;
         if (!crossed) return;
         StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
         if (c == null) return;
-        int volume = c.volume();
-        int placed = Disrepair.place(b.getWorld(), c,
-                Math.max(1, Disrepair.vinesFor(volume) / 3),
-                Math.max(1, Disrepair.websFor(volume) / 3));
-        plugin.getLogger().info("Decay disrepair at " + key + " placed=" + placed
-                + " damage=" + String.format("%.2f", s.damage));
+        Hotspot h = hotspots.get(c.id);
+        if (h == null) {
+            int needed = Math.max(3, Math.min(12, c.volume() / 8));
+            h = new Hotspot(c.id, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ, needed);
+            hotspots.put(c.id, h);
+            plugin.getLogger().info("Decay hotspot at " + key + " needed=" + needed);
+        }
+    }
+
+    /** Spawns one warning signal per pass; signals inside and outside alternate. */
+    private void advanceHotspots() {
+        World world = plugin.getServer().getWorlds().get(0);
+        for (Hotspot h : new java.util.ArrayList<>(hotspots.values())) {
+            if (h.cracked() || h.closed()) continue;
+            for (Long k : new java.util.ArrayList<>(h.signals().keySet())) {
+                int[] p = HouseClassifier.unkey(k);
+                Block b = world.getBlockAt(p[0], p[1], p[2]);
+                if (b.getType() != Material.VINE && b.getType() != Material.COBWEB) {
+                    h.lostWithoutPlayer(p[0], p[1], p[2]);
+                    plugin.getLogger().info("Decay signal lost without a player at " + p[0] + "," + p[1] + "," + p[2]);
+                }
+            }
+            if (h.standing() >= h.needed) {
+                h.markCracked();
+                plugin.getLogger().info("Decay crack starts " + h.stats());
+                continue;
+            }
+            boolean inside = h.placed() % 2 == 0;
+            if (HotspotSpawner.spawn(world, h, inside, rng)) {
+                for (Long k : h.signals().keySet()) {
+                    if (!seenSignals.contains(k)) {
+                        seenSignals.add(k);
+                        int[] p = HouseClassifier.unkey(k);
+                        plugin.getLogger().info("Decay signal placed at " + p[0] + "," + p[1] + "," + p[2]
+                                + " inside=" + inside + " " + h.stats());
+                        Block sig = world.getBlockAt(p[0], p[1], p[2]);
+                        sig.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, sig.getLocation().add(0.5, 0.5, 0.5),
+                                6, 0.3, 0.3, 0.3, 0);
+                        sig.getWorld().playSound(sig.getLocation(), org.bukkit.Sound.BLOCK_CAVE_VINES_PLACE, 0.7f, 0.8f);
+                    }
+                }
+            } else {
+                h.blockedSpawn();
+                plugin.getLogger().info("Decay signal blocked " + h.stats());
+                if (h.crackedByBypass()) {
+                    h.markCracked();
+                    plugin.getLogger().info("Decay crack starts by bypass " + h.stats());
+                }
+            }
+        }
     }
 
     /** Client-side crack overlay for damaged house blocks, refreshed every second. */
@@ -367,14 +435,31 @@ public final class DecayModule implements EcoModule, Listener {
     private float rateAt(Block b, int kind) {
         float base = rateAt0(b, kind);
         base *= (float) exposureOf(b);
-        if (houseDetection && houseAt(b.getX(), b.getY(), b.getZ())) base *= (float) houseProtection;
+        boolean house = houseDetection && houseAt(b.getX(), b.getY(), b.getZ());
+        if (house) {
+            base *= (float) houseProtection;
+        } else {
+            StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+            int volume = c == null ? 0 : c.volume();
+            if (volume < 8) base *= (float) junkMultiplier;
+            else base *= (float) decorativeProtection;
+        }
         return base;
     }
 
     /** Sky exposure: the topmost block of its column is open; anything below a roof or ground is sheltered. */
+    private static final org.bukkit.block.BlockFace[] HORIZONTAL = {
+            org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.SOUTH,
+            org.bukkit.block.BlockFace.EAST, org.bukkit.block.BlockFace.WEST};
+
     private static double exposureOf(Block b) {
-        int top = b.getWorld().getHighestBlockYAt(b.getX(), b.getZ());
-        if (b.getY() >= top) return 1.0;
+        World w = b.getWorld();
+        int y = b.getY();
+        if (w.getHighestBlockYAt(b.getX(), b.getZ()) <= y) return 1.0;
+        for (org.bukkit.block.BlockFace f : HORIZONTAL) {
+            Block n = b.getRelative(f);
+            if (!n.getType().isSolid() && w.getHighestBlockYAt(n.getX(), n.getZ()) <= y) return 1.0;
+        }
         return Exposure.factor(b.getLightFromSky());
     }
 
