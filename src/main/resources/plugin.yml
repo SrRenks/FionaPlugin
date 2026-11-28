@@ -4,5 +4,5 @@ main: FloraPlugin
 api-version: '1.21'
 depend: [FionaCore]
 commands:
-  crop:
+  flora:
     description: Flora stats

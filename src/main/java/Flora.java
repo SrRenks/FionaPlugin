@@ -16,10 +16,10 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Minimal crop module: growth filter by aptitude, harvest multiplier and
+ * Flora: growth filter by aptitude, harvest multiplier and
  * 8x8 cell fatigue. Everything event-driven, no per-tick sweep.
  */
-public final class Crop implements Listener {
+public final class Flora implements Listener {
     private static final double[][] BIOME = {
         // plains, forest, jungle, desert, taiga, swamp, savanna, snowy
         {1.0, 0.9, 0.8, 0.2, 0.4, 0.7, 0.7, 0.3},
@@ -37,7 +37,7 @@ public final class Crop implements Listener {
     private final Map<Long, Integer> dry = new HashMap<>();
     private double baseChance = 0.20;
 
-    public Crop(JavaPlugin plugin, BiomeService core) {
+    public Flora(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
         this.core = core;
         this.enabled = plugin.getConfig().getBoolean("crop.enabled", false);
@@ -50,7 +50,7 @@ public final class Crop implements Listener {
     public void register() {
         if (!enabled) return;
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        plugin.getLogger().info("Crop: enabled (base " + baseChance + ")");
+        plugin.getLogger().info("Flora: enabled (base " + baseChance + ")");
     }
 
     private static long cell(Block b) {

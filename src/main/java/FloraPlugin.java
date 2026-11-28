@@ -18,7 +18,7 @@ public final class FloraPlugin extends JavaPlugin implements CommandExecutor {
         }
         flora = new FloraModule(this, service);
         flora.enable();
-        Objects.requireNonNull(getCommand("crop")).setExecutor(this);
+        Objects.requireNonNull(getCommand("flora")).setExecutor(this);
     }
 
     @Override
