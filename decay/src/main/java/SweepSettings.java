@@ -2,6 +2,10 @@
  * Immutable snapshot of the config knobs one sweep reads. The module builds it
  * on enable and hands it to {@link SweepEngine}; the values do not change while
  * the plugin stays enabled.
+ *
+ * <p>The nine components exceed the four-parameter budget on purpose: it is one
+ * flat config record read only in {@code DecayModule.sweepSettings()}, and
+ * splitting it into nested records would move one config over three types.</p>
  */
 record SweepSettings(
         long intervalSeconds,
@@ -13,9 +17,4 @@ record SweepSettings(
         double decorativeProtection,
         String decorativeMode,
         String redstoneMode) {
-
-    /** Mirrors the config defaults so the module answers before {@code enable()}. */
-    static SweepSettings defaults() {
-        return new SweepSettings(7_200L, 0.02, 0.005, true, 0.3, 2.0, 0.15, "normal", "protect");
-    }
 }

@@ -12,9 +12,9 @@ import java.util.Random;
 /**
  * One pass over the registered blocks: advances the debt from the elapsed
  * ticks, applies the per-block policy, wears decorations cosmetically and
- * breaks what reaches 1.0. It owns no plugin state; the module injects the
- * registry, the structure tracker, the biome core, the settings and the
- * callbacks.
+ * breaks what reaches 1.0. The module injects the registry, the structure
+ * tracker, the biome core, the settings and the callbacks; the engine holds no
+ * registry of its own.
  */
 final class SweepEngine {
 
@@ -31,7 +31,11 @@ final class SweepEngine {
         String stats();
     }
 
-    /** Shared wiring, grouped to keep the constructor readable. */
+    /**
+     * Shared wiring, grouped to keep the constructor readable. Six components
+     * exceed the parameter budget on purpose: they are the collaborators of one
+     * engine, and the types differ enough that a constructor call stays legible.
+     */
     record Wiring(Server server, Map<String, Strain> registry, StructureTracker structures,
                   BiomeService core, DecayCounters counters, Random rng) {
     }
@@ -46,15 +50,16 @@ final class SweepEngine {
     private final DecayCounters counters;
     private final Random rng;
     private final Hooks hooks;
-    private SweepSettings settings = SweepSettings.defaults();
+    private SweepSettings settings;
 
-    SweepEngine(Wiring wiring, Hooks hooks) {
+    SweepEngine(Wiring wiring, SweepSettings settings, Hooks hooks) {
         this.server = wiring.server();
         this.registry = wiring.registry();
         this.structures = wiring.structures();
         this.core = wiring.core();
         this.counters = wiring.counters();
         this.rng = wiring.rng();
+        this.settings = settings;
         this.hooks = hooks;
     }
 

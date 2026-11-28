@@ -78,7 +78,13 @@ public final class DecayModule implements EcoModule, Listener {
         this.plugin = plugin;
         this.engine = new SweepEngine(
                 new SweepEngine.Wiring(plugin.getServer(), registered, structures, core, counters, rng),
-                new ModuleHooks());
+                sweepSettings(), new ModuleHooks());
+    }
+
+    /** Flat config snapshot for the sweep; rebuilt when {@code enable()} reads the file. */
+    private SweepSettings sweepSettings() {
+        return new SweepSettings(intervalSeconds, damagePerHit, cosmeticChance, houseDetection,
+                houseProtection, junkMultiplier, decorativeProtection, decorativeMode, redstoneMode);
     }
 
     @Override
@@ -122,9 +128,7 @@ public final class DecayModule implements EcoModule, Listener {
         crackLevelDamage = Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1));
         repairLevelsPerClay = Math.max(1, cfg.getInt("decay.repair-levels-per-clay", 2));
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
-        engine.configure(new SweepSettings(intervalSeconds, damagePerHit, cosmeticChance,
-                houseDetection, houseProtection, junkMultiplier, decorativeProtection,
-                decorativeMode, redstoneMode));
+        engine.configure(sweepSettings());
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         listening = true;
         long ticks = intervalSeconds * 20L;

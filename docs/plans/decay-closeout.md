@@ -26,7 +26,7 @@ Split `DecayModule` by responsibility, then run the fast-forward field campaign.
 | 9 | `DecayCommands`: import, simulate, resync, classify, damage, policy | pending |
 | 10 | `StructureClassifier`: utility/decoration classifiers extracted; `classify`, dirty queue and profile variables remain | started |
 
-The queue depends on `applyStrain`, which is why `SweepEngine` comes first. Every step keeps behaviour identical and merges only with `./gradlew build` green.
+The queue depends on `settle`, which is why `SweepEngine` comes first. Every step keeps behaviour identical and merges only with `./gradlew build` green.
 
 ## Fast-forward campaign
 
