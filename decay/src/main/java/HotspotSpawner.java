@@ -20,7 +20,22 @@ public final class HotspotSpawner {
 
     /** Attempts to place one signal; false when no valid surface is free. */
     public static boolean spawn(World world, Hotspot hotspot, boolean inside, Random rng) {
+        if (inside && network(world, hotspot, rng)) return true;
         return inside ? inside(world, hotspot, rng) : outside(world, hotspot, rng);
+    }
+
+    /** Signal positions follow the tessellated network when the wall plane fits. */
+    private static boolean network(World world, Hotspot hotspot, Random rng) {
+        int z = (hotspot.minZ + hotspot.maxZ) / 2;
+        int start = rng.nextInt(hotspot.network.size());
+        for (int i = 0; i < hotspot.network.size(); i++) {
+            CrackNetwork.Cell cell = hotspot.network.get((start + i) % hotspot.network.size());
+            int x = hotspot.minX + cell.x(), y = hotspot.minY + cell.y();
+            Block air = world.getBlockAt(x, y, z);
+            if (!air.getType().isAir() || hotspot.signals().containsKey(Hotspot.key(x, y, z))) continue;
+            if (place(air, hotspot, x, y, z, rng)) return true;
+        }
+        return false;
     }
 
     private static boolean inside(World world, Hotspot hotspot, Random rng) {

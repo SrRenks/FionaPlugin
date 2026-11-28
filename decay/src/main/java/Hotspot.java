@@ -13,6 +13,7 @@ public final class Hotspot {
     public final StructureTracker.Cluster cluster;
     public final int minX, minY, minZ, maxX, maxY, maxZ;
     public final int needed;
+    public final java.util.List<CrackNetwork.Cell> network;
     private final Map<Long, Integer> signals = new LinkedHashMap<>(); // pos -> 0 vine, 1 cobweb
     private int placed;
     private int removed;
@@ -28,6 +29,7 @@ public final class Hotspot {
         this.minX = minX; this.minY = minY; this.minZ = minZ;
         this.maxX = maxX; this.maxY = maxY; this.maxZ = maxZ;
         this.needed = Math.max(2, needed);
+        this.network = CrackNetwork.build(Math.max(1, maxX - minX + 1), Math.max(1, maxY - minY + 1), clusterId, 0);
     }
 
     /** Restores a persisted signal without touching the counters. */
