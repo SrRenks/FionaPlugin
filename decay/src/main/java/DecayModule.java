@@ -1046,23 +1046,4 @@ public final class DecayModule implements EcoModule, Listener {
     static String key(String world, int x, int y, int z) {
         return world + ':' + x + ':' + y + ':' + z;
     }
-
-    /** Debt of a registered block; mutated only during the sweep (main thread). */
-    private static final class Strain {
-        final String world;
-        final int x, y, z;
-        final Material material;
-        final int kind;
-        double damage;
-        long lastTick;
-
-        Strain(String world, int x, int y, int z, Material material, int kind) {
-            this.world = world;
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.material = material;
-            this.kind = kind;
-        }
-    }
 }
