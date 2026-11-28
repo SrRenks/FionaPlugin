@@ -74,6 +74,7 @@ public final class DecayModule implements EcoModule, Listener {
     private double junkMultiplier = 2.0;
     private long cosmeticWear;
     private double repairPerClay = 0.25;
+    private int chunkBudget = 4;
     private double crackLevelDamage = 0.1;
     private int repairLevelsPerClay = 2;
     private final Map<Integer, Long> repairCooldown = new java.util.HashMap<>();
@@ -126,6 +127,7 @@ public final class DecayModule implements EcoModule, Listener {
         particlesEnabled = cfg.getBoolean("decay.particles", true);
         cosmeticChance = cfg.getDouble("decay.cosmetic-chance", 0.005);
         repairPerClay = cfg.getDouble("decay.repair-per-clay", 0.25);
+        chunkBudget = Math.max(0, cfg.getInt("decay.chunks-per-sweep", 4));
         crackLevelDamage = Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1));
         repairLevelsPerClay = Math.max(1, cfg.getInt("decay.repair-levels-per-clay", 2));
         maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
@@ -157,6 +159,7 @@ public final class DecayModule implements EcoModule, Listener {
                 y.set(path + ".material", s.material.name());
                 y.set(path + ".kind", s.kind);
                 y.set(path + ".damage", s.damage);
+                y.set(path + ".lastTick", s.lastTick);
             }
             saveHotspots(y);
             java.io.File f = new java.io.File(plugin.getDataFolder(), "decay-state.yml");
@@ -183,6 +186,8 @@ public final class DecayModule implements EcoModule, Listener {
                 if (m == null) continue;
                 Strain s = new Strain(p[0], x, yy, z, m, root.getInt(k + ".kind", 0));
                 s.damage = root.getDouble(k + ".damage", 0);
+                s.lastTick = root.getLong(k + ".lastTick", 0L);
+                if (s.lastTick <= 0) s.lastTick = nowTicks();
                 registered.put(k, s);
                 structures.add(x, yy, z);
             }
@@ -232,8 +237,9 @@ public final class DecayModule implements EcoModule, Listener {
             kind = 3;
         }
         String world = b.getWorld().getName();
-        registered.put(key(world, b.getX(), b.getY(), b.getZ()),
-                new Strain(world, b.getX(), b.getY(), b.getZ(), b.getType(), kind));
+        Strain fresh = new Strain(world, b.getX(), b.getY(), b.getZ(), b.getType(), kind);
+        fresh.lastTick = nowTicks();
+        registered.put(key(world, b.getX(), b.getY(), b.getZ()), fresh);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -305,6 +311,7 @@ public final class DecayModule implements EcoModule, Listener {
             if (s == null) continue;
             Strain moved = new Strain(to.getWorld().getName(), to.getX(), to.getY(), to.getZ(), s.material, s.kind);
             moved.damage = s.damage;
+            moved.lastTick = nowTicks();
             registered.put(key(to.getWorld().getName(), to.getX(), to.getY(), to.getZ()), moved);
             StructureTracker.Cluster c = structures.add(to.getX(), to.getY(), to.getZ());
             dirtyClusters.add(to.getWorld().getName() + ":" + c.id);
@@ -399,23 +406,69 @@ public final class DecayModule implements EcoModule, Listener {
 
     private void sweep() {
         if (registered.isEmpty()) return;
+        long now = nowTicks();
         for (String key : new ArrayList<>(registered.keySet())) {
             Strain s = registered.get(key);
             if (s == null) continue;
             Block b = liveBlock(key, s);
             if (b == null) continue;
-            DecayPolicy.Kind policy = policyKind(b);
-            if (policy == DecayPolicy.Kind.NONE) { registered.remove(key); continue; }
-            if (policy == DecayPolicy.Kind.COSMETIC) {
-                if (rng.nextDouble() < cosmeticChance) cosmeticWear(b);
-                continue;
-            }
-            float rate = rateAt(b, s.kind);
-            double before = s.damage;
-            s.damage += damagePerHit * rate;
-            if (before < 0.25 && s.damage >= 0.25) openHotspot(s, b);
-            if (s.damage >= 1.0) breakNow(key, s, b, rate);
+            applyStrain(key, s, b, now);
         }
+        processChunkQueue(now);
+    }
+
+    private void applyStrain(String key, Strain s, Block b, long now) {
+        DecayPolicy.Kind policy = policyKind(b);
+        if (policy == DecayPolicy.Kind.NONE) { registered.remove(key); return; }
+        if (policy == DecayPolicy.Kind.COSMETIC) {
+            if (rng.nextDouble() < cosmeticChance) cosmeticWear(b);
+            return;
+        }
+        long elapsed = now - s.lastTick;
+        if (elapsed <= 0) return;
+        s.lastTick = now;
+        float rate = rateAt(b, s.kind);
+        double before = s.damage;
+        s.damage += damageFor(elapsed, intervalSeconds, damagePerHit, rate);
+        if (before < 0.25 && s.damage >= 0.25) openHotspot(s, b);
+        if (s.damage >= 1.0) breakNow(key, s, b, rate);
+    }
+
+    /** Loads a few chunks with tracked blocks, settles their debt and unloads them. */
+    private void processChunkQueue(long now) {
+        if (chunkBudget <= 0) return;
+        Map<String, java.util.List<String>> byChunk = new java.util.HashMap<>();
+        for (Map.Entry<String, Strain> e : registered.entrySet()) {
+            Strain s = e.getValue();
+            String ck = s.world + ':' + (s.x >> 4) + ':' + (s.z >> 4);
+            byChunk.computeIfAbsent(ck, x -> new java.util.ArrayList<>()).add(e.getKey());
+        }
+        int budget = chunkBudget;
+        for (Map.Entry<String, java.util.List<String>> e : byChunk.entrySet()) {
+            if (budget <= 0) break;
+            String[] parts = e.getKey().split(":");
+            World w = plugin.getServer().getWorld(parts[0]);
+            if (w == null) continue;
+            int cx = Integer.parseInt(parts[1]), cz = Integer.parseInt(parts[2]);
+            if (w.isChunkLoaded(cx, cz) || playersIn(w, cx, cz)) continue;
+            w.getChunkAt(cx, cz);
+            for (String k : e.getValue()) {
+                Strain s = registered.get(k);
+                if (s == null) continue;
+                Block b = w.getBlockAt(s.x, s.y, s.z);
+                if (b.getType() != s.material) { registered.remove(k); continue; }
+                applyStrain(k, s, b, now);
+            }
+            w.unloadChunk(cx, cz, false);
+            budget--;
+        }
+    }
+
+    private static boolean playersIn(World w, int cx, int cz) {
+        for (org.bukkit.entity.Player p : w.getPlayers()) {
+            if ((p.getLocation().getBlockX() >> 4) == cx && (p.getLocation().getBlockZ() >> 4) == cz) return true;
+        }
+        return false;
     }
 
     /** Live block from the registry; pruned when y or material differs, unloaded world just delays. */
@@ -753,7 +806,9 @@ public final class DecayModule implements EcoModule, Listener {
                         if (!b.getType().isSolid()) continue;
                         kind = 3;
                     }
-                    registered.put(key(world.getName(), x, y, z), new Strain(world.getName(), x, y, z, b.getType(), kind));
+                    Strain imported = new Strain(world.getName(), x, y, z, b.getType(), kind);
+                    imported.lastTick = nowTicks();
+                    registered.put(key(world.getName(), x, y, z), imported);
                     structures.add(x, y, z);
                     n++;
                 }
@@ -779,6 +834,12 @@ public final class DecayModule implements EcoModule, Listener {
         }
         saveState();
         return "simulated days=" + days + " sweeps=" + sweeps + " " + stats();
+    }
+
+    /** Damage owed for the elapsed server ticks at the configured interval. */
+    static double damageFor(long elapsedTicks, long intervalSeconds, double hit, double rate) {
+        if (elapsedTicks <= 0 || intervalSeconds <= 0) return 0;
+        return hit * rate * (elapsedTicks / (20.0 * intervalSeconds));
     }
 
     private long nowTicks() {
@@ -886,6 +947,7 @@ public final class DecayModule implements EcoModule, Listener {
         final Material material;
         final int kind;
         double damage;
+        long lastTick;
 
         Strain(String world, int x, int y, int z, Material material, int kind) {
             this.world = world;
