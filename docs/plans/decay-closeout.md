@@ -24,7 +24,7 @@ Split `DecayModule` by responsibility, then run the fast-forward field campaign.
 | 7 | `RepairService`: `onRepair`, `repairWorst`, `repairArea`, `crackCleared` | done |
 | 8 | `DecayPersistence`: `saveState`, `loadState`, hotspot serialization | done |
 | 9 | `DecayCommands`: import, simulate, resync, classify, damage, policy | done |
-| 10 | `StructureClassifier`: utility/decoration classifiers extracted; `classify`, dirty queue and profile variables remain | started |
+| 10 | `StructureClassifier`: utility/decoration classifiers, `classify`, `maybeClassify` and the dirty queue | done |
 
 The queue depends on `settle`, which is why `SweepEngine` comes first. Every step keeps behaviour identical and merges only with `./gradlew build` green.
 

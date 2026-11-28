@@ -40,7 +40,6 @@ public final class DecayModule implements EcoModule, Listener {
     private BukkitTask task;
     private BukkitTask crackTask;
     private BukkitTask hotspotTask;
-    private final java.util.Set<String> dirtyClusters = new java.util.HashSet<>();
     private final Map<String, Integer> crackStage = new java.util.HashMap<>();
     private boolean listening;
     private boolean enabled;
@@ -51,7 +50,6 @@ public final class DecayModule implements EcoModule, Listener {
     private double decorativeProtection = 0.15;
     private double junkMultiplier = 2.0;
     private String redstoneMode = "protect";
-    private long maxHouseVolume = 32768L;
     private DecayAudit audit;
     private boolean simulating;
     private long localOffset;
@@ -60,6 +58,7 @@ public final class DecayModule implements EcoModule, Listener {
     private static final int PISTON_BUDGET = 200;
     private final java.util.Random rng = new java.util.Random();
     private final SweepEngine engine;
+    private final StructureClassifier classifier;
     private final HotspotService hotspotService;
     private final CrackOverlay overlay;
     private final RepairService repairService;
@@ -69,6 +68,9 @@ public final class DecayModule implements EcoModule, Listener {
     public DecayModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
         ModuleHooks hooks = new ModuleHooks();
+        this.classifier = new StructureClassifier(
+                new StructureClassifier.Wiring(plugin.getServer(), structures),
+                () -> houseDetection, plugin.getLogger()::info);
         this.engine = new SweepEngine(
                 new SweepEngine.Wiring(plugin.getServer(), registered, structures, core, counters, rng),
                 sweepSettings(), hooks);
@@ -126,7 +128,7 @@ public final class DecayModule implements EcoModule, Listener {
         repairService.configure(cfg.getDouble("decay.repair-per-clay", 0.2),
                 Math.max(1, cfg.getInt("decay.repair-levels-per-clay", 2)),
                 Math.max(0.01, cfg.getDouble("decay.crack-level-damage", 0.1)));
-        maxHouseVolume = cfg.getLong("decay.max-house-volume", 32768L);
+        classifier.configure(cfg.getLong("decay.max-house-volume", 32768L));
         hotspotService.configure(Math.max(0L, cfg.getLong("decay.signal-ttl-seconds", 300L) * 20L),
                 cfg.getBoolean("decay.particles", true), cfg.getBoolean("decay.entities", true));
         engine.configure(sweepSettings());
@@ -139,7 +141,7 @@ public final class DecayModule implements EcoModule, Listener {
         }.runTaskTimer(plugin, ticks, ticks);
         crackTask = plugin.getServer().getScheduler().runTaskTimer(plugin, overlay::render, 20L, 20L);
         hotspotTask = plugin.getServer().getScheduler().runTaskTimer(plugin, hotspotService::advance, 80L, 80L);
-        plugin.getServer().getScheduler().runTaskTimer(plugin, this::flushDirty, 100L, 100L);
+        plugin.getServer().getScheduler().runTaskTimer(plugin, classifier::flushDirty, 100L, 100L);
         plugin.getServer().getScheduler().runTaskTimer(plugin, () -> pistonBudget = 0, 1L, 1L);
         persistence.load();
         plugin.getServer().getScheduler().runTaskTimer(plugin, persistence::saveIfDue, 1200L, 1200L);
@@ -178,7 +180,7 @@ public final class DecayModule implements EcoModule, Listener {
         if (!enabled) return;
         Block b = e.getBlockPlaced();
         structures.add(b.getX(), b.getY(), b.getZ());
-        maybeClassify(b);
+        classifier.maybeClassify(b);
         int kind = DecayRegistry.kindOf(b.getType());
         if (kind < 0) {
             if (!b.getType().isSolid() || !DecayRegistry.decaysByDefault(b.getType())) return;
@@ -197,7 +199,7 @@ public final class DecayModule implements EcoModule, Listener {
         if (hotspotService.removeByPlayer(e.getPlayer(), b)) return;
         structures.remove(b.getX(), b.getY(), b.getZ());
         StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
-        if (c != null && c.house) classify(c, b.getWorld());
+        if (c != null && c.house) classifier.classify(c, b.getWorld());
     }
 
     /**
@@ -240,82 +242,15 @@ public final class DecayModule implements EcoModule, Listener {
             moved.lastTick = nowTicks();
             registered.put(DecayRegistry.key(to.getWorld().getName(), to.getX(), to.getY(), to.getZ()), moved);
             StructureTracker.Cluster c = structures.add(to.getX(), to.getY(), to.getZ());
-            dirtyClusters.add(to.getWorld().getName() + ":" + c.id);
+            classifier.markDirty(to.getWorld().getName(), c.id);
         }
-    }
-
-    /** Reclassifies at most four piston-touched clusters per pass. */
-    private void flushDirty() {
-        int done = 0;
-        for (String id : new java.util.ArrayList<>(dirtyClusters)) {
-            if (done++ >= 4) break;
-            dirtyClusters.remove(id);
-            String[] p = id.split(":");
-            World w = plugin.getServer().getWorld(p[0]);
-            StructureTracker.Cluster c = null;
-            for (StructureTracker.Cluster cand : structures.clusters().values()) {
-                if (String.valueOf(cand.id).equals(p[1])) { c = cand; break; }
-            }
-            if (w != null && c != null && houseDetection) classify(c, w);
-        }
-    }
-
-    /** Reclassifies the cluster after a placement, bounded by volume. */
-    private void maybeClassify(Block b) {
-        if (!houseDetection) return;
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
-        if (c == null || c.volume() < 8 || c.volume() % 4 != 0) return;
-        classify(c, b.getWorld());
-    }
-
-    private void classify(StructureTracker.Cluster c, World world) {
-        if (c.originalVolume <= 0) c.originalVolume = c.volume();
-        long bboxVolume = (long) (c.maxX - c.minX + 1) * (c.maxY - c.minY + 1) * (c.maxZ - c.minZ + 1);
-        HouseClassifier.Grid grid = (x, y, z) -> structural(world.getBlockAt(x, y, z));
-        HouseClassifier.Metrics metrics = HouseClassifier.measure(grid, c.minX, c.minY, c.minZ, c.maxX, c.maxY, c.maxZ);
-        int utility = 0, redstone = 0, decorative = 0, logic = 0;
-        for (Long bk : c.blocks.keySet()) {
-            int[] bp = HouseClassifier.unkey(bk);
-            org.bukkit.Material m = world.getBlockAt(bp[0], bp[1], bp[2]).getType();
-            String name = m.name();
-            if (StructureClassifier.isUtility(name)) utility++;
-            if (StructureClassifier.isDecorative(name)) decorative++;
-            if (DecayPolicy.isRedstone(name)) redstone++;
-            if (DecayPolicy.isRedstoneLogic(name) && m.isSolid()) logic++;
-        }
-        c.redstoneRatio = c.volume() == 0 ? 0 : (double) redstone / c.volume();
-        c.logicShare = c.volume() == 0 ? 0 : (double) logic / c.volume();
-        StructureProfile.Vars vars = new StructureProfile.Vars(c.volume(), (int) Math.min(Integer.MAX_VALUE, bboxVolume),
-                metrics.interior(), metrics.roof(), utility, redstone, decorative);
-        c.profile = bboxVolume > maxHouseVolume ? StructureProfile.Kind.DECORATION : StructureProfile.classify(vars);
-        c.house = c.profile == StructureProfile.Kind.HOUSE;
-        if (c.house) c.wasHouse = true;
-        plugin.getLogger().info("Decay classify " + HouseClassifier.explain(grid, c.minX, c.minY,
-                c.minZ, c.maxX, c.maxY, c.maxZ) + " house=" + c.house
-                + " sample=" + world.getBlockAt(c.minX, c.minY, c.minZ).getType()
-                + "/" + world.getBlockAt((c.minX + c.maxX) / 2, c.minY, (c.minZ + c.maxZ) / 2).getType()
-                + "/" + world.getBlockAt((c.minX + c.maxX) / 2, c.maxY + 1, (c.minZ + c.maxZ) / 2).getType()
-                + "/" + world.getBlockAt((c.minX + c.maxX) / 2, c.minY - 1, (c.minZ + c.maxZ) / 2).getType());
-    }
-
-    /** Decoration blocks do not count as walls, floors or roofs. */
-    private static boolean structural(Block b) {
-        org.bukkit.Material m = b.getType();
-        if (!m.isSolid()) return false;
-        String n = m.name();
-        if (n.endsWith("_FENCE") || n.endsWith("_FENCE_GATE") || n.endsWith("_SIGN")
-                || n.endsWith("_WALL_SIGN") || n.endsWith("_HANGING_SIGN") || n.endsWith("_BANNER")
-                || n.endsWith("_CARPET") || n.endsWith("_BUTTON") || n.endsWith("_PRESSURE_PLATE")
-                || n.endsWith("_TRAPDOOR") || n.contains("FLOWER_POT") || n.endsWith("_TORCH")
-                || n.endsWith("LANTERN") || n.endsWith("_CHAIN") || n.equals("CHAIN")) return false;
-        return true;
     }
 
     /** Command helper: prints the cluster data for a position. */
     public String classifyAt(int x, int y, int z) {
         StructureTracker.Cluster c = structures.at(x, y, z);
         if (c == null) return "no structure at " + x + "," + y + "," + z;
-        classify(c, plugin.getServer().getWorlds().get(0));
+        classifier.classify(c, plugin.getServer().getWorlds().get(0));
         return "volume=" + c.volume() + " bbox=" + c.minX + "," + c.minY + "," + c.minZ
                 + ".." + c.maxX + "," + c.maxY + "," + c.maxZ + " house=" + c.house;
     }
@@ -383,7 +318,7 @@ public final class DecayModule implements EcoModule, Listener {
                 }
             }
         }
-        for (StructureTracker.Cluster c : new java.util.ArrayList<>(structures.clusters().values())) classify(c, world);
+        for (StructureTracker.Cluster c : new java.util.ArrayList<>(structures.clusters().values())) classifier.classify(c, world);
         return "imported=" + n + " clusters=" + structures.clusterCount();
     }
 
@@ -485,7 +420,7 @@ public final class DecayModule implements EcoModule, Listener {
 
         @Override
         public void classify(StructureTracker.Cluster cluster) {
-            DecayModule.this.classify(cluster, plugin.getServer().getWorlds().get(0));
+            classifier.classify(cluster, plugin.getServer().getWorlds().get(0));
         }
 
         @Override
