@@ -153,6 +153,7 @@ public final class DecayModule implements EcoModule, Listener {
                 y.set(path + ".kind", s.kind);
                 y.set(path + ".damage", s.damage);
             }
+            saveHotspots(y);
             java.io.File f = new java.io.File(plugin.getDataFolder(), "decay-state.yml");
             f.getParentFile().mkdirs();
             y.save(f);
@@ -168,7 +169,7 @@ public final class DecayModule implements EcoModule, Listener {
         try {
             org.bukkit.configuration.file.YamlConfiguration y = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(f);
             org.bukkit.configuration.ConfigurationSection root = y.getConfigurationSection("blocks");
-            if (root == null) return;
+            if (root == null) { loadHotspots(y); return; }
             for (String k : root.getKeys(false)) {
                 String[] p = k.split(":");
                 if (p.length != 4) continue;
@@ -181,6 +182,7 @@ public final class DecayModule implements EcoModule, Listener {
                 structures.add(x, yy, z);
             }
             for (StructureTracker.Cluster c : structures.clusters().values()) classify(c, plugin.getServer().getWorlds().get(0));
+            loadHotspots(y);
             plugin.getLogger().info("Decay: restored " + registered.size() + " blocks, "
                     + structures.clusterCount() + " structures");
         } catch (Exception ex) {
@@ -721,6 +723,54 @@ public final class DecayModule implements EcoModule, Listener {
 
     private long nowTicks() {
         return FionaServices.clock().ticks() + localOffset;
+    }
+
+    private void saveHotspots(org.bukkit.configuration.file.YamlConfiguration y) {
+        for (Hotspot h : hotspots.values()) {
+            String path = "hotspots." + h.world + ":" + h.minX + ":" + h.minY + ":" + h.minZ;
+            y.set(path + ".maxX", h.maxX);
+            y.set(path + ".maxY", h.maxY);
+            y.set(path + ".maxZ", h.maxZ);
+            y.set(path + ".needed", h.needed);
+            y.set(path + ".placed", h.placed());
+            y.set(path + ".removed", h.removed());
+            y.set(path + ".cracked", h.cracked());
+            y.set(path + ".dormant", h.dormantUntil());
+            StringBuilder signals = new StringBuilder();
+            for (java.util.Map.Entry<Long, Integer> e : h.signals().entrySet()) {
+                int[] p = HouseClassifier.unkey(e.getKey());
+                signals.append(p[0]).append(',').append(p[1]).append(',')
+                        .append(p[2]).append(',').append(e.getValue()).append(';');
+            }
+            y.set(path + ".signals", signals.toString());
+        }
+    }
+
+    private void loadHotspots(org.bukkit.configuration.file.YamlConfiguration y) {
+        org.bukkit.configuration.ConfigurationSection root = y.getConfigurationSection("hotspots");
+        if (root == null) return;
+        for (String k : root.getKeys(false)) {
+            String[] parts = k.split(":");
+            if (parts.length != 4) continue;
+            org.bukkit.World world = plugin.getServer().getWorld(parts[0]);
+            if (world == null) continue;
+            int x = Integer.parseInt(parts[1]), yy = Integer.parseInt(parts[2]), z = Integer.parseInt(parts[3]);
+            StructureTracker.Cluster c = structures.at(x, yy, z);
+            if (c == null) continue;
+            int maxX = root.getInt(k + ".maxX", x), maxY = root.getInt(k + ".maxY", yy), maxZ = root.getInt(k + ".maxZ", z);
+            Hotspot h = new Hotspot(parts[0], c, x, yy, z, maxX, maxY, maxZ, root.getInt(k + ".needed", 4));
+            h.restoreState(root.getInt(k + ".placed", 0), root.getInt(k + ".removed", 0),
+                    root.getBoolean(k + ".cracked", false), root.getLong(k + ".dormant", 0));
+            String signals = root.getString(k + ".signals", "");
+            if (!signals.isEmpty()) {
+                for (String s : signals.split(";")) {
+                    String[] p = s.split(",");
+                    if (p.length != 4) continue;
+                    h.putSignal(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3]));
+                }
+            }
+            hotspots.put(h.clusterId, h);
+        }
     }
 
     public String stats() {

@@ -30,6 +30,18 @@ public final class Hotspot {
         this.needed = Math.max(2, needed);
     }
 
+    /** Restores a persisted signal without touching the counters. */
+    public void putSignal(int x, int y, int z, int type) {
+        signals.put(key(x, y, z), type);
+    }
+
+    public void restoreState(int placedCount, int removedCount, boolean isCracked, long dormant) {
+        placed = placedCount;
+        removed = removedCount;
+        cracked = isCracked;
+        dormantUntil = dormant;
+    }
+
     public void addSignal(int x, int y, int z, int type) {
         signals.put(key(x, y, z), type);
         placed++;
