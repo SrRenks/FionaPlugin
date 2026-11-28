@@ -44,11 +44,13 @@ public final class FaunaModule implements Listener, EcoModule {
     private static final TagKey<Biome> TAG_COLD =
             TagKey.create(RegistryKey.BIOME, "minecraft:spawns_cold_variant_farm_animals");
 
-    private final Map<UUID, FaunaAnimal> animals = new HashMap<>();
-    private final Set<String> pens = new HashSet<>();
-    private final Set<Long> seeded = new HashSet<>();
-    private final Map<String, Long> penLastBreed = new HashMap<>();
-    private final Queue<LivingEntity> catchupQueue = new ArrayDeque<>();
+    private final FaunaHerd herd = new FaunaHerd();
+    private final Map<UUID, FaunaAnimal> animals = herd.animals;
+    private final Set<String> pens = herd.pens;
+    private final Set<Long> seeded = herd.seeded;
+    private final Map<String, Long> penLastBreed = herd.penLastBreed;
+    private final Queue<LivingEntity> catchupQueue = herd.catchupQueue;
+    private final FaunaPersistence persistence;
     private final Random rng = new Random();
     private long lastSpawn = 0, lastWantDay = -1, simBaseDay = 0, simOffset = 0;
     private long fillOk = 0, fillFail = 0, eatSkip = 0, eatNoStock = 0, mealsTotal = 0;
@@ -61,6 +63,7 @@ public final class FaunaModule implements Listener, EcoModule {
     public FaunaModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
         this.biomeCore = core;
+        this.persistence = new FaunaPersistence(plugin, herd, this::nowDay, day -> simBaseDay = day);
     }
 
     @Override
@@ -71,17 +74,17 @@ public final class FaunaModule implements Listener, EcoModule {
         settings = FaunaSettings.from(plugin.getConfig());
         world = plugin.getServer().getWorlds().get(0);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        loadState();
+        persistence.load();
         simOffset = 0;
         new BukkitRunnable() { @Override public void run() { tick(); } }.runTaskTimer(plugin, 20L, 20L);
-        new BukkitRunnable() { @Override public void run() { saveState(); } }.runTaskTimer(plugin, 600L, 600L);
+        new BukkitRunnable() { @Override public void run() { persistence.save(); } }.runTaskTimer(plugin, 600L, 600L);
         new BukkitRunnable() { @Override public void run() { drainCatchup(); } }.runTaskTimer(plugin, 1L, 1L);
         plugin.getLogger().info("Fauna v4: K=" + settings.k + " day=" + settings.dayMillis + "ms catchup=" + settings.maxCatchDays + "d");
     }
 
     @Override
     public void disable() {
-        saveState();
+        persistence.save();
     }
 
     private long nowDay() { return simBaseDay + (FionaServices.clock().ticks() + simOffset) / (20L * settings.daySeconds); }
@@ -184,7 +187,7 @@ public final class FaunaModule implements Listener, EcoModule {
             }
         }
         if (day != lastWantDay) { lastWantDay = day; manageSpawn(); }
-        if (advanced) { penBreedingSince(); saveState(); }
+        if (advanced) { penBreedingSince(); persistence.save(); }
         // guarda: composteiro nunca fica em 8 (bone meal); 8 vira 7
         for (String pk : pens) {
             Location penLoc = str2loc(pk);
@@ -591,50 +594,7 @@ public final class FaunaModule implements Listener, EcoModule {
             log("{\"ev\":\"catchup_queue\",\"days\":" + days + ",\"fat\":" + a.vigor + "}");
             advanced = true;
         }
-        if (advanced && catchupQueue.isEmpty()) saveState();
-    }
-
-    // ---------- persistence ----------
-    private File stateFile() { return new File(plugin.getDataFolder(), "state.yml"); }
-
-    private void loadState() {
-        File f = stateFile();
-        if (!f.exists()) return;
-        YamlConfiguration y = YamlConfiguration.loadConfiguration(f);
-        simBaseDay = y.getLong("day", 0);
-        long day = simBaseDay;
-        for (String id : y.getKeys(false)) {
-            if (id.equals("day") || id.equals("pens")) continue;
-            String base = id;
-            FaunaAnimal a = new FaunaAnimal();
-            a.satiety = y.getDouble(base + ".food", 0.6);
-            a.hydration = y.getDouble(base + ".water", 0.6);
-            a.vigor = y.getDouble(base + ".vigor", y.getDouble(base + ".fat", 0.2));
-            a.lastDay = y.getLong(base + ".lastDay", day);
-            a.hasWater = y.getBoolean(base + ".hasWater", false);
-            a.pen = y.getString(base + ".pen", null);
-            a.region = y.getLong(base + ".region", Long.MIN_VALUE);
-            animals.put(UUID.fromString(base), a);
-        }
-        pens.addAll(y.getStringList("pens"));
-    }
-
-    private void saveState() {
-        YamlConfiguration y = new YamlConfiguration();
-        y.set("day", nowDay());
-        for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet()) {
-            String b = en.getKey().toString();
-            FaunaAnimal a = en.getValue();
-            y.set(b + ".food", a.satiety);
-            y.set(b + ".water", a.hydration);
-            y.set(b + ".vigor", a.vigor);
-            y.set(b + ".lastDay", a.lastDay);
-            y.set(b + ".hasWater", a.hasWater);
-            y.set(b + ".pen", a.pen);
-            y.set(b + ".region", a.region);
-        }
-        y.set("pens", new ArrayList<>(pens));
-        try { y.save(stateFile()); } catch (Exception ignored) {}
+        if (advanced && catchupQueue.isEmpty()) persistence.save();
     }
 
     // ---------- comandos ----------
@@ -667,10 +627,10 @@ public final class FaunaModule implements Listener, EcoModule {
                     an.lastDay = day;
                     log("{\"ev\":\"catchup\",\"days\":" + days + ",\"fat\":" + an.vigor + "}");
                 }
-                saveState();
+                persistence.save();
                 s.sendMessage("catch-up aplicado");
             }
-            case "save" -> { saveState(); s.sendMessage("salvo"); }
+            case "save" -> { persistence.save(); s.sendMessage("salvo"); }
             case "variant" -> {
                 String v = a[1].toLowerCase();
                 int n = 0;
@@ -715,7 +675,7 @@ public final class FaunaModule implements Listener, EcoModule {
                     an.lastDay = nowDay();
                 }
                 penBreedingSince();
-                saveState();
+                persistence.save();
                 s.sendMessage("fastforward " + d + " days (day=" + nowDay() + ")");
             }
             case "unloadchunk" -> {
