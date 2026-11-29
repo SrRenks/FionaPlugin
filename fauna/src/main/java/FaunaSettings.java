@@ -10,6 +10,9 @@ final class FaunaSettings {
     int catchupPerTick;
     int penMax;
     int maxPerChunk;
+    int maxPerWorld;
+    int maxPerPairPerDay;
+    int maxPerChunkPerDay;
     boolean deathEnabled;
     boolean waterLineOfSight;
     boolean requiresFat;
@@ -33,6 +36,9 @@ final class FaunaSettings {
         s.catchupPerTick = cfg.getInt("catchup.per-tick", 50);
         s.penMax = cfg.getInt("pen.max-animals", 12);
         s.maxPerChunk = cfg.getInt("spawn.max-per-chunk", 8);
+        s.maxPerWorld = cfg.getInt("spawn.max-per-world", 80);
+        s.maxPerPairPerDay = cfg.getInt("breeding.max-per-pair-per-day", 1);
+        s.maxPerChunkPerDay = cfg.getInt("breeding.max-per-chunk-per-day", 4);
         s.deathEnabled = cfg.getBoolean("death.enabled", false);
         s.deathDamage = cfg.getDouble("death.damage", 4.0);
         s.penBreedChance = cfg.getDouble("pen.breed-chance", 0.04);

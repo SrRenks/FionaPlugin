@@ -28,6 +28,7 @@ final class FaunaBreeding implements Listener {
     private final FaunaClock clock;
     private final Random rng;
     private final Consumer<String> log;
+    private final FaunaLimits limits;
 
     FaunaBreeding(Wiring wiring) {
         this.core = wiring.core();
@@ -37,9 +38,11 @@ final class FaunaBreeding implements Listener {
         this.clock = wiring.clock();
         this.rng = wiring.rng();
         this.log = wiring.log();
+        this.limits = new FaunaLimits(settings.maxPerPairPerDay, settings.maxPerChunkPerDay);
     }
 
     void penBreedingSince() {
+        limits.prune(clock.nowDay());
         for (String pen : herd.pens) {
             long last = herd.penLastBreed.getOrDefault(pen, clock.nowDay());
             long days = Math.min(30, clock.nowDay() - last);
@@ -81,7 +84,12 @@ final class FaunaBreeding implements Listener {
                 }
                 if (rng.nextDouble() >= pairs * settings.penBreedChance * vApt) continue;
                 fat.sort((x, y) -> Double.compare(herd.animals.get(y).vigor, herd.animals.get(x).vigor));
-                FaunaAnimal p1 = herd.animals.get(fat.get(0)), p2 = herd.animals.get(fat.get(1));
+                UUID id1 = fat.get(0), id2 = fat.get(1);
+                if (!limits.allowPair(id1, id2)) continue;
+                if (!limits.allowChunk(penLoc.getWorld().getName(), penLoc.getBlockX(), penLoc.getBlockZ())) continue;
+                limits.recordPair(id1, id2);
+                limits.recordChunk(penLoc.getWorld().getName(), penLoc.getBlockX(), penLoc.getBlockZ());
+                FaunaAnimal p1 = herd.animals.get(id1), p2 = herd.animals.get(id2);
                 p1.vigor = Math.max(0.2, p1.vigor - 0.3);
                 p2.vigor = Math.max(0.2, p2.vigor - 0.3);
                 Entity baby = penLoc.getWorld().spawnEntity(penLoc.clone().add(rng.nextDouble() * 2 - 1, 1, rng.nextDouble() * 2 - 1), org.bukkit.entity.EntityType.PIG);
@@ -115,6 +123,24 @@ final class FaunaBreeding implements Listener {
             log.accept("{\"ev\":\"breed_blocked\",\"reason\":\"bioma\",\"apt\":" + apt + "}");
             return;
         }
+        limits.prune(clock.nowDay());
+        UUID mother = e.getMother().getUniqueId(), father = e.getFather().getUniqueId();
+        if (!limits.allowPair(mother, father)) {
+            e.setCancelled(true);
+            if (e.getBreeder() instanceof Player p) p.sendActionBar(Component.text("Pair breeding cap reached."));
+            log.accept("{\"ev\":\"breed_blocked\",\"reason\":\"pair-cap\"}");
+            return;
+        }
+        if (!limits.allowChunk(e.getEntity().getWorld().getName(),
+                e.getEntity().getLocation().getBlockX(), e.getEntity().getLocation().getBlockZ())) {
+            e.setCancelled(true);
+            if (e.getBreeder() instanceof Player p) p.sendActionBar(Component.text("Chunk breeding cap reached."));
+            log.accept("{\"ev\":\"breed_blocked\",\"reason\":\"chunk-cap\"}");
+            return;
+        }
+        limits.recordPair(mother, father);
+        limits.recordChunk(e.getEntity().getWorld().getName(),
+                e.getEntity().getLocation().getBlockX(), e.getEntity().getLocation().getBlockZ());
         a.vigor = Math.max(0.2, a.vigor - settings.costFat);
         b.vigor = Math.max(0.2, b.vigor - settings.costFat);
         FaunaAnimal baby = vitality.newAnimal();
