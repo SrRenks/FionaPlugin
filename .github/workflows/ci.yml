@@ -57,4 +57,4 @@ jobs:
             cp "$module"/build/libs/"$module"-*.jar build/ci-plugins/
           done
       - name: Paper runtime smoke
-        run: PAPER_VERSION=${{ matrix.paperVersion }} PLUGIN_DIR=build/ci-plugins SERVER_DIR=build/ci-smoke-${{ matrix.paperVersion }} ./tools/ci/paper-smoke.sh
+        run: PAPER_VERSION=${{ matrix.paperVersion }} BREED_SMOKE=1 PLUGIN_DIR=build/ci-plugins SERVER_DIR=build/ci-smoke-${{ matrix.paperVersion }} ./tools/ci/paper-smoke.sh

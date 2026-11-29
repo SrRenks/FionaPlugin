@@ -20,8 +20,9 @@ in love must produce one `EntityBreedEvent`, one baby and one debit of the pair.
 ## Decision
 
 - The deterministic acceptance runs entirely on the Paper server, with no
-  client: `fauna fastforward 1` before summoning, two adult pigs, `fauna vigor 1`,
-  and `/data merge entity ... {InLove:600}` on both.
+  client: `fauna fastforward 1` before summoning, a 5x5 mature wheat farm with
+  FionaFlora (food 1.0), two adult pigs, `fauna vigor 1`, and
+  `/data merge entity ... {InLove:600}` on both.
 - Exactly one `{"ev":"breed"}` line and one baby are required. The fixture is
   `tools/fauna/breedtest.sh`.
 - The two-client harness stays in `tools/fauna/two-bot-breed.js` as an optional

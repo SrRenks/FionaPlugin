@@ -31,7 +31,7 @@ Animal vigor, breeding, spawning and integration with the other modules.
 - Done: 30-day balance table below.
 - Done: multi-world state. Each animal stores its world; water, vitality, breeding, products and commands use the entity/sender world; spawning seeds the first world and any world with players; old states infer the world from the pen.
 - Done: the two-bot harness is committed in `tools/fauna/`; its protocol blocker is recorded there and below.
-- Done: shared-breeding acceptance. `tools/fauna/breedtest.sh` runs `fastforward 1`, summons two pigs, sets vigor and merges `InLove:600`; one `breed` event and one baby are required (ADR 0006). Server: Paper 26.3, no player connected, default `spigot.yml`, `breed` delta 1, `animals=3`, `day=1`, no WARN/ERROR.
+- Done: shared-breeding acceptance. `tools/fauna/breedtest.sh` runs `fastforward 1`, plants a 5x5 mature wheat farm (FionaFlora gives food 1.0), summons two pigs, sets vigor and merges `InLove:600`; one `breed` event and one baby are required (ADR 0006). Server: Paper 26.3 and 26.1.2, no player connected, default `spigot.yml`, 5x5 mature wheat + FionaFlora, `breed` delta 1, `animals=3`, `day=1`, no WARN/ERROR.
 - Optional input-layer harness: mineflayer has no 26.3 protocol. A 26.1 client connects to a real Paper 26.1.2 server, spawns and hand-feeds; the vanilla feed-to-love path still did not reproduce (InLove stayed 0). The harness is in `tools/fauna/`; it is not a gate.
 - Done: flora/sprout integration through `FloraService`/`SproutService`; grazing fallback, vigor and breeding multipliers, per-chunk/day cache (ADR 0005).
 

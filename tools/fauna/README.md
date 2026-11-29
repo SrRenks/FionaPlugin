@@ -8,7 +8,8 @@ handler. Bots are only useful to cover the client/input layer.
 ## Server fixture
 
 - Paper 26.3, `online-mode=false`, `allow-flight=true`.
-- `plugins/FionaCore.jar` and `plugins/FionaFauna.jar` from `*/build/libs`.
+- `plugins/FionaCore.jar`, `plugins/FionaFauna.jar` and `plugins/FionaFlora.jar`
+  from `*/build/libs` (Flora provides food 1.0 for a deterministic aptitude).
 - `k: 0` so natural spawns do not interfere; two pigs near spawn.
 - The server-side check needs no client and no Via.
 - The optional client check currently needs a 26.3-capable client; ViaProxy and
@@ -24,8 +25,10 @@ SERVER_DIR=/path/to/paper-server ./tools/fauna/breedtest.sh
 ```
 
 The script runs `fauna fastforward 1` **before** summoning, force-loads the
-chunk, summons two adult pigs, sets vigor 1 and merges `{InLove:600}` into both.
-It expects exactly one `breed` line in `plugins/FionaFauna/events.log`.
+chunk, plants a 5x5 mature wheat farm, summons two adult pigs, sets vigor 1 and
+merges `{InLove:600}` into both. It expects exactly one `breed` line in
+`plugins/FionaFauna/events.log`. The farm gives food 1.0 and aptitude 1.0, so the
+aptitude roll is deterministic.
 
 The burst matters: with no players, freshly summoned entities are only
 AI-active for a short window, and `fastforward` between summon and love leaves

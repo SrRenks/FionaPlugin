@@ -4,6 +4,7 @@
 set -euo pipefail
 
 PAPER_VERSION=${PAPER_VERSION:?set PAPER_VERSION, e.g. 26.3}
+REPO_ROOT=$(pwd)
 PLUGIN_DIR=${PLUGIN_DIR:?set PLUGIN_DIR with the plugin jars}
 SERVER_DIR=${SERVER_DIR:-build/ci-paper-smoke}
 PORT=${PORT:-25599}
@@ -57,6 +58,11 @@ if [ "$ready" -ne 1 ]; then
   echo "server did not start" >&2
   tr '>' '\n' < server.log | tail -30 >&2
   exit 1
+fi
+
+if [ "${BREED_SMOKE:-0}" = "1" ]; then
+  # The fixture needs FionaFlora for food 1.0 and deterministic aptitude.
+  SERVER_DIR="$PWD" "$REPO_ROOT/tools/fauna/breedtest.sh"
 fi
 
 printf '%s\n' \
