@@ -97,7 +97,8 @@ public final class SproutModule implements EcoModule, Listener, SproutService {
                 ? core.aptitude("sprout", bloco.getWorld().getBiome(bloco.getLocation()),
                     "minecraft:" + tipo.getKey().getKey(), "temperate")
                 : 1.0;
-        double permit = SproutRules.permit(baseChance, apt);
+        double permit = SproutRules.permit(baseChance, apt)
+                * FionaServices.seasons().growthFactor(bloco.getWorld());
         attempts++;
         if (rng.nextDouble() > permit) {
             event.setCancelled(true);

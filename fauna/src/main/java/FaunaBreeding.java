@@ -87,6 +87,7 @@ final class FaunaBreeding implements Listener {
                 }
                 vApt *= FaunaForage.breedingMultiplier(forage.foodAt(penLoc.getWorld(),
                         penLoc.getBlockX(), penLoc.getBlockY(), penLoc.getBlockZ()));
+                vApt *= FionaServices.seasons().breedingFactor(penLoc.getWorld());
                 if (rng.nextDouble() >= pairs * settings.penBreedChance * vApt) continue;
                 fat.sort((x, y) -> Double.compare(herd.animals.get(y).vigor, herd.animals.get(x).vigor));
                 UUID id1 = fat.get(0), id2 = fat.get(1);
@@ -129,6 +130,7 @@ final class FaunaBreeding implements Listener {
                     "minecraft:" + e.getEntityType().getKey().getKey(), FaunaVariants.variantOf((LivingEntity) e.getMother()))
                 : 1.0;
         apt *= FaunaForage.breedingMultiplier(forage.food(a));
+        apt *= FionaServices.seasons().breedingFactor(e.getEntity().getWorld());
         if (Math.min(a.vigor, b.vigor) < settings.minFat) {
             e.setCancelled(true);
             if (e.getBreeder() instanceof Player p) p.sendActionBar(Component.text("Too thin to breed."));

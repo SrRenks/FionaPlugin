@@ -135,6 +135,7 @@ final class SweepEngine {
 
     private float rateAt(Block b, int kind) {
         float base = rateAt0(b, kind);
+        base *= (float) FionaServices.seasons().decayFactor(b.getWorld());
         base *= (float) exposureOf(b);
         StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
         if (c != null && c.ruin) base *= 0.5f;

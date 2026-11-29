@@ -25,7 +25,7 @@ jobs:
           set -eu
           unzip -l core/build/libs/core-*.jar | grep -q 'ServerClock.class'
           unzip -l core/build/libs/core-*.jar | grep -q 'BiomeService.class'
-          for module in fauna flora sprout decay; do
+          for module in fauna flora sprout decay seasons; do
             if unzip -l "$module"/build/libs/"$module"-*.jar | grep -q 'ServerClock.class'; then
               echo "$module must not bundle the api classes"
               exit 1
@@ -53,7 +53,7 @@ jobs:
       - name: Prepare plugin jars
         run: |
           mkdir -p build/ci-plugins
-          for module in core fauna flora sprout decay; do
+          for module in core fauna flora sprout decay seasons; do
             cp "$module"/build/libs/"$module"-*.jar build/ci-plugins/
           done
       - name: Paper runtime smoke

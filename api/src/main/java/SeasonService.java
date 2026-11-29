@@ -12,4 +12,19 @@ public interface SeasonService {
     default boolean enabled() {
         return false;
     }
+
+    /** Growth multiplier for crops; 1.0 when seasons are absent. */
+    default double growthFactor(World world) {
+        return 1.0;
+    }
+
+    /** Breeding aptitude multiplier for animals; 1.0 when seasons are absent. */
+    default double breedingFactor(World world) {
+        return 1.0;
+    }
+
+    /** Decay rate multiplier; 1.0 when seasons are absent. */
+    default double decayFactor(World world) {
+        return 1.0;
+    }
 }

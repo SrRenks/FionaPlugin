@@ -132,7 +132,8 @@ public final class Flora implements Listener, FloraService {
         Block b = e.getBlock();
         if (!(b.getBlockData() instanceof Ageable)) return;
         double apt = apt(b);
-        double permit = FloraRules.growPermit(baseChance, apt, soilApt(b));
+        double permit = FloraRules.growPermit(baseChance, apt, soilApt(b))
+                * FionaServices.seasons().growthFactor(b.getWorld());
         attempts++;
         if (soilDry(b)) {
             long cell = cell(b);
