@@ -16,3 +16,14 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew build --no-daemon
+      - name: Check module packaging
+        run: |
+          set -eu
+          unzip -l core/build/libs/core-*.jar | grep -q 'ServerClock.class'
+          unzip -l core/build/libs/core-*.jar | grep -q 'BiomeService.class'
+          for module in fauna flora sprout decay; do
+            if unzip -l "$module"/build/libs/"$module"-*.jar | grep -q 'ServerClock.class'; then
+              echo "$module must not bundle the api classes"
+              exit 1
+            fi
+          done

@@ -24,7 +24,8 @@ Feature plugins need shared contracts: `EcoModule`, `BiomeService`, and later th
 
 - One definition of each contract, testable without a running server.
 - A feature module cannot reach into another feature module.
-- Adding a service means adding an interface in `api` and an implementation in `core`.
+- Adding a service means adding an interface in `api` and an implementation in `core`; feature services are published by their own plugin and looked up through `FionaServices`.
+- The `core` jar carries the compiled `api` classes. Feature jars compile against `api` but do not bundle it; they resolve the classes through the core plugin classloader. CI checks this packaging contract.
 
 ---
 
