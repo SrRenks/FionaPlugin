@@ -24,14 +24,25 @@ Tree growth filtering and forest density.
 
 ## Status
 
-- Done: minimum spacing per species (config `sprout.density`, `sprout.min-tree-distance`), density stats.
-- Pending: 2x2 grouping, species list by climate, sapling drops, bonemeal, module split.
+- Done: minimum spacing per species (`sprout.density`, `sprout.min-tree-distance`) and density stats.
+- Done: default config, validation/clamping, `SproutRules` with tests, `SproutConfigTest`, and the `SproutService` 9x9x9 foliage scan.
+- Out of this cycle: 2x2 grouping, climate species list, sapling drops/bonemeal and the module split; they remain future mechanics.
+
+## Config
+
+| Key | Default | Meaning |
+|---|---|---|
+| `sprout.enabled` | true | enable the sapling filter |
+| `sprout.base-chance` | 0.15 | base growth permit; aptitude scales it |
+| `sprout.density` | true | enforce minimum spacing |
+| `sprout.min-tree-distance` | 3 | minimum spacing in blocks |
+| `sprout.stats-seconds` | 0 | periodic stats log; 0 disables |
 
 ## Acceptance
 
-- A plains sapling cannot become a spruce.
-- Two saplings of a 2x2 tree count as one attempt.
-- `./gradlew :sprout:build` green.
+- Invalid values are clamped with a warning.
+- `SproutRulesTest` and `SproutConfigTest` pass.
+- `./gradlew :sprout:build` green and the runtime smoke enables Sprout.
 
 ---
 

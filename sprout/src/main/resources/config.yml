@@ -1,0 +1,10 @@
+sprout:
+  # Enable the sapling growth filter.
+  enabled: true
+  # Base growth permit; biome aptitude scales it.
+  base-chance: 0.15
+  # Keep a minimum spacing per species.
+  density: true
+  min-tree-distance: 3
+  # Log stats every N seconds; 0 disables the periodic log.
+  stats-seconds: 0
