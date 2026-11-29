@@ -46,3 +46,10 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 ---
 
 [← Back to docs index](index.md)
+
+## Paper targets
+
+- Default build: Paper API `26.1.2` (`paperApi` in `gradle.properties`).
+- Production runtime: Paper `26.3`; CI builds it with
+  `-PpaperApi=26.3.build.263-stable` and runs a real server smoke.
+- The 26.1.2 client lab uses two 26.1 bots. It does not replace the 26.3 smoke.

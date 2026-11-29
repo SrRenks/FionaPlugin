@@ -41,8 +41,13 @@ them inactive. Run `fastforward` first.
 
 ## Optional bot check: input layer
 
-Use the two clients only when a 26.3-capable client exists. The script feeds
-wheat (the item `FaunaProducts.onFeed` accepts) and checks the same event.
+Use the two clients against Paper **26.1.2** (the mineflayer-supported version).
+The script feeds wheat (the item `FaunaProducts.onFeed` accepts) and checks the
+same event.
+
+Verified on 26.1.2: both clients log in, spawn, receive wheat and hand-feed.
+The vanilla feed-to-love step was not reproduced: `InLove` stayed 0 and no
+`breed` fired. Do not use this as the breeding gate until that is fixed.
 
 On the server console:
 
@@ -63,5 +68,5 @@ pair vigor reduced once.
 - ViaVersion 5.12.3 + ViaBackwards 5.12.3 directly on the 26.3 server has the same
   kick, in flat and normal worlds, even with the movement thresholds relaxed.
 
-The optional bot path needs a 26.3-capable client or a Via fix. It is not a
-gate for the server-side acceptance above.
+The optional bot path now targets 26.1.2, not 26.3. It is a lab for the input
+layer; the server-side acceptance above and the 26.3 smoke remain the gates.

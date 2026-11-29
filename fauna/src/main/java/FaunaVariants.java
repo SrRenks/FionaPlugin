@@ -6,11 +6,11 @@ import org.bukkit.Location;
 import org.bukkit.Keyed;
 import org.bukkit.Registry;
 import org.bukkit.block.Biome;
-import org.bukkit.entity.Chicken;
-import org.bukkit.entity.Cow;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Pig;
+
+import java.lang.reflect.Method;
 
 /** Biome-native animal variants and their Paper registry lookups. */
 final class FaunaVariants {
@@ -32,11 +32,26 @@ final class FaunaVariants {
         return "temperate";
     }
 
+    private static final ClassValue<Method> VARIANT_METHODS = new ClassValue<>() {
+        @Override
+        protected Method computeValue(Class<?> type) {
+            try {
+                return type.getMethod("getVariant");
+            } catch (NoSuchMethodException ex) {
+                return null;
+            }
+        }
+    };
+
     static String variantOf(LivingEntity e) {
-        if (e instanceof Pig p) return p.getVariant().getKey().getKey();
-        if (e instanceof Cow c) return c.getVariant().getKey().getKey();
-        if (e instanceof Chicken ch) return ch.getVariant().getKey().getKey();
-        return "temperate";
+        Method method = VARIANT_METHODS.get(e.getClass());
+        if (method == null) return "temperate";
+        try {
+            Object variant = method.invoke(e);
+            return variant instanceof Keyed keyed ? keyed.getKey().getKey() : "temperate";
+        } catch (ReflectiveOperationException ex) {
+            return "temperate";
+        }
     }
 
     static int variantOrder(String v) {
