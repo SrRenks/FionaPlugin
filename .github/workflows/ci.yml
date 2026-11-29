@@ -58,3 +58,12 @@ jobs:
           done
       - name: Paper runtime smoke
         run: PAPER_VERSION=${{ matrix.paperVersion }} BREED_SMOKE=1 PLUGIN_DIR=build/ci-plugins SERVER_DIR=build/ci-smoke-${{ matrix.paperVersion }} ./tools/ci/paper-smoke.sh
+      - name: Upload smoke log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper-smoke-${{ matrix.paperVersion }}
+          path: |
+            build/ci-smoke-${{ matrix.paperVersion }}/server.log
+            build/ci-smoke-${{ matrix.paperVersion }}/plugins/FionaFauna/events.log
+          if-no-files-found: ignore
