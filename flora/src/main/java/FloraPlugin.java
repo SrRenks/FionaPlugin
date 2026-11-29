@@ -1,6 +1,7 @@
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Objects;
@@ -18,6 +19,7 @@ public final class FloraPlugin extends JavaPlugin implements CommandExecutor {
         }
         flora = new FloraModule(this, service);
         flora.enable();
+        getServer().getServicesManager().register(FloraService.class, flora.flora(), this, ServicePriority.Normal);
         Objects.requireNonNull(getCommand("flora")).setExecutor(this);
     }
 

@@ -124,6 +124,10 @@ final class FaunaSpawning implements Listener {
         EntityType type = allowed.get(rng.nextInt(allowed.size()));
         Entity spawned = world.spawnEntity(spawnLoc, type);
         FaunaAnimal na = vitality.newAnimal();
+        na.world = world.getName();
+        na.bx = spawnLoc.getBlockX();
+        na.by = spawnLoc.getBlockY();
+        na.bz = spawnLoc.getBlockZ();
         na.variant = nativeV;
         FaunaVariants.applyVariant(spawned, nativeV);
         herd.animals.put(spawned.getUniqueId(), na);

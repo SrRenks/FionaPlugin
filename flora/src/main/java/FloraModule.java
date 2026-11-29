@@ -10,4 +10,5 @@ public final class FloraModule implements EcoModule {
     @Override public void enable() { flora.register(); }
     @Override public void disable() { }
     public String stats() { return flora.stats(); }
+    public Flora flora() { return flora; }
 }
