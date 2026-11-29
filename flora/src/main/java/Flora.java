@@ -42,8 +42,13 @@ public final class Flora implements Listener, FloraService {
         this.plugin = plugin;
         this.core = core;
         this.enabled = plugin.getConfig().getBoolean("crop.enabled", false);
-        this.baseChance = plugin.getConfig().getDouble("crop.base-chance", 0.20);
-        this.dryLimit = plugin.getConfig().getInt("crop.dry-limit", 3);
+        double configuredChance = plugin.getConfig().getDouble("crop.base-chance", 0.20);
+        int configuredDryLimit = plugin.getConfig().getInt("crop.dry-limit", 3);
+        this.baseChance = FloraRules.clamp(configuredChance);
+        this.dryLimit = Math.max(1, configuredDryLimit);
+        if (baseChance != configuredChance || dryLimit != configuredDryLimit) {
+            plugin.getLogger().warning("Flora: clamped crop config to base-chance=0..1 and dry-limit>=1");
+        }
     }
 
     public boolean enabled() { return enabled; }
@@ -127,13 +132,13 @@ public final class Flora implements Listener, FloraService {
         Block b = e.getBlock();
         if (!(b.getBlockData() instanceof Ageable)) return;
         double apt = apt(b);
-        double permit = baseChance * (0.4 + 0.6 * apt) * soilApt(b);
+        double permit = FloraRules.growPermit(baseChance, apt, soilApt(b));
         attempts++;
         if (soilDry(b)) {
             long cell = cell(b);
             long day = FionaServices.clock().days();
             long since = drySince.computeIfAbsent(cell, key -> day);
-            if (day - since >= dryLimit) {
+            if (FloraRules.drought(day - since, dryLimit)) {
                 b.setType(org.bukkit.Material.AIR, false);
                 droughts++;
                 drySince.remove(cell);
@@ -186,10 +191,8 @@ public final class Flora implements Listener, FloraService {
         String prev = planted.get(c);
         int fat = fatigue.getOrDefault(c, 0);
         if (prev != null && !prev.equals(type)) fat = 0;   // rotation resets
-        double mult = Math.max(0.6, 1.0 - 0.05 * Math.max(0, fat - 9)) * (1.0 + 0.3 * apt);
-        double bonusUnitsD = mult - 1.0;
-        int bonus = (int) Math.floor(bonusUnitsD);
-        if (rng.nextDouble() < (bonusUnitsD - bonus)) bonus++;
+        double mult = FloraRules.harvestMultiplier(fat, apt);
+        int bonus = FloraRules.bonusUnits(mult, rng.nextDouble());
         harvests++;
         fatigue.put(c, fat + 1);
         planted.put(c, type);
