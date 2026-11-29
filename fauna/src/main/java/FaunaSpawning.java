@@ -50,6 +50,7 @@ final class FaunaSpawning implements Listener {
     }
 
     void manageSpawn() {
+        if (settings.maxPerWorld > 0 && countWorld(world) >= settings.maxPerWorld) return;
         long key = FaunaPositions.regionKey(vitality.refLocation());
         if (!herd.seeded.contains(key)) {
             herd.seeded.add(key);
@@ -63,6 +64,22 @@ final class FaunaSpawning implements Listener {
         if (countIn(key) >= settings.k) return;
         spawnIn(key);
         lastSpawn = now;
+    }
+
+    private int countWorld(World w) {
+        Set<UUID> loaded = new HashSet<>();
+        int n = 0;
+        for (LivingEntity e : w.getLivingEntities()) {
+            if (!FaunaTypes.isManaged(e.getType())) continue;
+            loaded.add(e.getUniqueId());
+            n++;
+        }
+        String prefix = w.getName() + ":";
+        for (var en : herd.animals.entrySet()) {
+            String pen = en.getValue().pen;
+            if (pen != null && pen.startsWith(prefix) && !loaded.contains(en.getKey())) n++;
+        }
+        return n;
     }
 
     private int chunkCount(Location loc) {
@@ -103,6 +120,7 @@ final class FaunaSpawning implements Listener {
         }
         if (allowed.isEmpty()) return;
         if (chunkCount(spawnLoc) >= settings.maxPerChunk) return;
+        if (settings.maxPerWorld > 0 && countWorld(world) >= settings.maxPerWorld) return;
         EntityType type = allowed.get(rng.nextInt(allowed.size()));
         Entity spawned = world.spawnEntity(spawnLoc, type);
         FaunaAnimal na = vitality.newAnimal();
