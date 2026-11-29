@@ -62,10 +62,11 @@ Server: Paper 26.3, flat world, `day-seconds: 20`, `k: 0`, default pen chance `0
 |---|---|---|---|---|---|---|---|
 | unmaintained | composter starts at 7, no water after setup | 6 | 0.20 | 7 | 0 | 0 | 0 |
 | maintained | water pool, composter refilled to 7 and `trough` re-registered each day | 10 | 0.779 | 61 | 4 | 0 | 4 |
+| maintained (fixed cache, seasons, NoAI) | 6 pigs in a fence pen, composter refilled daily, 30 × `fastforward 1` | 12 | 0.997 | 79 | 6 | 0 | 3 |
 
 The maintained run hit the expected pen rate without reaching the chunk cap (4 births in 30 days, all at the same pen). The unmaintained run is the starvation floor: vigor hits the 0.2 floor and no birth happens without stock.
 
-The table predates the season factor; G6 reruns the 30-day curve with FionaSeasons installed.
+The last row is the G6 rerun with the cache fix and FionaSeasons; the Nether pig test added a 13th animal. The cache now reports `biomes=67 species=22` after restart.
 
 ## Acceptance
 
