@@ -43,8 +43,10 @@ public final class FaunaModule implements Listener, EcoModule {
     private final Queue<LivingEntity> catchupQueue = herd.catchupQueue;
     private FaunaPersistence persistence;
     private FaunaVitality vitality;
+    private FaunaBreeding breeding;
+    private FaunaSpawning spawning;
     private final Random rng = new Random();
-    private long lastSpawn = 0, lastWantDay = -1;
+    private long lastWantDay = -1;
     private boolean ticking = true;
     private FaunaSettings settings;
     private FaunaClock clock;
@@ -69,7 +71,13 @@ public final class FaunaModule implements Listener, EcoModule {
         world = plugin.getServer().getWorlds().get(0);
         vitality = new FaunaVitality(new FaunaVitality.Wiring(
                 biomeCore, settings, herd, clock, counters, rng, world, this::log, persistence::save));
+        breeding = new FaunaBreeding(new FaunaBreeding.Wiring(
+                biomeCore, settings, herd, vitality, clock, rng, this::log));
+        spawning = new FaunaSpawning(new FaunaSpawning.Wiring(
+                biomeCore, settings, herd, vitality, rng, world, this::log));
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        plugin.getServer().getPluginManager().registerEvents(breeding, plugin);
+        plugin.getServer().getPluginManager().registerEvents(spawning, plugin);
         persistence.load();
         new BukkitRunnable() { @Override public void run() { tick(); } }.runTaskTimer(plugin, 20L, 20L);
         new BukkitRunnable() { @Override public void run() { persistence.save(); } }.runTaskTimer(plugin, 600L, 600L);
@@ -84,22 +92,14 @@ public final class FaunaModule implements Listener, EcoModule {
 
     private long nowDay() { return clock.nowDay(); }
 
-    @EventHandler(ignoreCancelled = true)
-    public void onNaturalSpawn(CreatureSpawnEvent e) {
-        if (!FaunaTypes.isManaged(e.getEntityType())) return;
-        if (e.getSpawnReason() != CreatureSpawnEvent.SpawnReason.NATURAL
-                && e.getSpawnReason() != CreatureSpawnEvent.SpawnReason.CHUNK_GEN) return;
-        e.setCancelled(true);
-    }
-
     // ---------- day / vigor ----------
     @Override
     public void tick() {
         if (!ticking) return;
         long day = clock.nowDay();
         boolean advanced = vitality.tickEntities(day);
-        if (day != lastWantDay) { lastWantDay = day; manageSpawn(); }
-        if (advanced) { penBreedingSince(); persistence.save(); }
+        if (day != lastWantDay) { lastWantDay = day; spawning.manageSpawn(); }
+        if (advanced) { breeding.penBreedingSince(); persistence.save(); }
         // guarda: composteiro nunca fica em 8 (bone meal); 8 vira 7
         for (String pk : pens) {
             Location penLoc = FaunaPositions.str2loc(pk);
@@ -110,125 +110,6 @@ public final class FaunaModule implements Listener, EcoModule {
                 log("{\"ev\":\"bonemeal_blocked\"}");
             }
         }
-    }
-
-    private void penBreedingSince() {
-        for (String pen : pens) {
-            long last = penLastBreed.getOrDefault(pen, nowDay());
-            long days = Math.min(30, nowDay() - last);
-            if (days <= 0) continue;
-            penLastBreed.put(pen, nowDay());
-            penBreeding(pen, (int) days);
-        }
-    }
-
-    private void penBreeding(String penOnly, int days) {
-        for (int d = 0; d < days; d++) {
-            for (String pen : pens) {
-                if (penOnly != null && !pen.equals(penOnly)) continue;
-                Location penLoc = FaunaPositions.str2loc(pen);
-                if (penLoc == null) continue;
-                List<UUID> fat = new ArrayList<>();
-                int herdCount = 0;
-                for (Entity ent : penLoc.getWorld().getNearbyEntities(penLoc, 16, 8, 16)) {
-                    if (ent instanceof LivingEntity le && FaunaTypes.isManaged(le.getType())) herdCount++;
-                }
-                Set<UUID> loadedIds = new HashSet<>();
-                for (Entity ent : penLoc.getWorld().getNearbyEntities(penLoc, 16, 8, 16))
-                    if (ent instanceof LivingEntity le) loadedIds.add(le.getUniqueId());
-                for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet()) {
-                    if (pen.equals(en.getValue().pen) && !loadedIds.contains(en.getKey())) herdCount++;
-                }
-                for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet()) {
-                    if (!pen.equals(en.getValue().pen)) continue;
-                    if (en.getValue().vigor >= 0.6) fat.add(en.getKey());
-                }
-                if (herdCount >= settings.penMax) continue;
-                int pairs = fat.size() / 2;
-                if (pairs <= 0) continue;
-                double vApt = 1.0;
-                if (biomeCore.loaded("fauna")) {
-                    Biome penBiome = penLoc.getWorld().getBiome(penLoc);
-                    String bestVariant = FaunaVariants.nativeVariant(penLoc);
-                    vApt = biomeCore.aptitude("fauna", penBiome, "minecraft:pig", bestVariant);
-                }
-                if (rng.nextDouble() >= pairs * settings.penBreedChance * vApt) continue;
-                fat.sort((x, y) -> Double.compare(animals.get(y).vigor, animals.get(x).vigor));
-                FaunaAnimal p1 = animals.get(fat.get(0)), p2 = animals.get(fat.get(1));
-                p1.vigor = Math.max(0.2, p1.vigor - 0.3);
-                p2.vigor = Math.max(0.2, p2.vigor - 0.3);
-                Entity baby = penLoc.getWorld().spawnEntity(penLoc.clone().add(rng.nextDouble() * 2 - 1, 1, rng.nextDouble() * 2 - 1), EntityType.PIG);
-                FaunaAnimal na = vitality.newAnimal();
-                animals.put(baby.getUniqueId(), na);
-                na.pen = pen;
-                na.region = FaunaPositions.regionKey(baby.getLocation());
-                log("{\"ev\":\"pen_breed\",\"pen\":\"" + pen + "\",\"herd\":" + herdCount + "}");
-            }
-        }
-    }
-
-    // ---------- spawn ----------
-    private void manageSpawn() {
-        long key = FaunaPositions.regionKey(vitality.refLocation());
-        if (!seeded.contains(key)) {
-            seeded.add(key);
-            for (int i = 0; i < settings.k; i++) spawnIn(key);
-            lastSpawn = System.currentTimeMillis();
-            log("{\"ev\":\"seed\",\"region\":" + key + ",\"k\":" + settings.k + "}");
-            return;
-        }
-        long now = System.currentTimeMillis();
-        if (now - lastSpawn < settings.respawnMs) return;
-        if (countIn(key) >= settings.k) return;
-        spawnIn(key);
-        lastSpawn = now;
-    }
-
-    private int chunkCount(Location loc) {
-        int n = 0;
-        for (Entity e : loc.getWorld().getChunkAt(loc).getEntities()) {
-            if (e instanceof LivingEntity le && FaunaTypes.isManaged(le.getType())) n++;
-        }
-        return n;
-    }
-
-    private int countIn(long key) {
-        Set<UUID> loaded = new HashSet<>();
-        int n = 0;
-        for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
-            if (!FaunaTypes.isManaged(e.getType())) continue;
-            loaded.add(e.getUniqueId());
-            if (w.equals(world) && FaunaPositions.regionKey(e.getLocation()) == key) n++;
-        }
-        for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet())
-            if (en.getValue().pen != null && en.getValue().region == key && !loaded.contains(en.getKey())) n++;
-        return n;
-    }
-
-    private void spawnIn(long key) {
-        int x = (int) (key >> 32) * FaunaPositions.REGION + rng.nextInt(FaunaPositions.REGION);
-        int z = (int) (key & 0xffffffffL) * FaunaPositions.REGION + rng.nextInt(FaunaPositions.REGION);
-        int y = world.getHighestBlockYAt(x, z) + 1;
-        Location spawnLoc = new Location(world, x + 0.5, y, z + 0.5);
-        Biome biome = world.getBiome(spawnLoc);
-        String nativeV = FaunaVariants.nativeVariant(spawnLoc);
-        EntityType[] types = {EntityType.PIG, EntityType.COW, EntityType.SHEEP, EntityType.CHICKEN, EntityType.RABBIT};
-        List<EntityType> allowed = new ArrayList<>();
-        for (EntityType t : types) {
-            float apt = biomeCore.loaded("fauna")
-                    ? biomeCore.aptitude("fauna", biome, "minecraft:" + t.getKey().getKey(), nativeV)
-                    : 1.0f;
-            if (apt > 0) allowed.add(t);
-        }
-        if (allowed.isEmpty()) return;   // biome without native fauna
-        if (chunkCount(spawnLoc) >= settings.maxPerChunk) return;
-        EntityType type = allowed.get(rng.nextInt(allowed.size()));
-        Entity spawned = world.spawnEntity(spawnLoc, type);
-        FaunaAnimal na = vitality.newAnimal();
-        na.variant = nativeV;
-        FaunaVariants.applyVariant(spawned, nativeV);
-        animals.put(spawned.getUniqueId(), na);
-        log("{\"ev\":\"spawn\",\"type\":\"" + type + "\",\"variant\":\"" + nativeV + "\"}");
     }
 
     // ---------- montaria ----------
@@ -324,38 +205,6 @@ public final class FaunaModule implements Listener, EcoModule {
         };
         e.getDrops().add(new ItemStack(drop, meat));
         log("{\"ev\":\"slaughter\",\"fat\":" + a.vigor + ",\"meat\":" + meat + "}");
-    }
-
-    @EventHandler
-    public void onBreed(EntityBreedEvent e) {
-        if (!settings.requiresFat || !FaunaTypes.isManaged(e.getEntityType())) return;
-        FaunaAnimal a = animals.computeIfAbsent(e.getMother().getUniqueId(), key -> vitality.newAnimal());
-        FaunaAnimal b = animals.computeIfAbsent(e.getFather().getUniqueId(), key -> vitality.newAnimal());
-        double apt = biomeCore.loaded("fauna")
-                ? biomeCore.aptitude("fauna", e.getEntity().getLocation().getWorld().getBiome(e.getEntity().getLocation()),
-                    "minecraft:" + e.getEntityType().getKey().getKey(), FaunaVariants.variantOf((LivingEntity) e.getMother()))
-                : 1.0;
-        if (Math.min(a.vigor, b.vigor) < settings.minFat) {
-            e.setCancelled(true);
-            if (e.getBreeder() instanceof Player p) p.sendActionBar(Component.text("Too thin to breed."));
-            log("{\"ev\":\"breed_blocked\",\"reason\":\"fat\"}");
-            return;
-        }
-        if (rng.nextDouble() > apt) {
-            e.setCancelled(true);
-            if (e.getBreeder() instanceof Player p) p.sendActionBar(Component.text("This biome does not favor breeding."));
-            log("{\"ev\":\"breed_blocked\",\"reason\":\"bioma\",\"apt\":" + apt + "}");
-            return;
-        }
-        a.vigor = Math.max(0.2, a.vigor - settings.costFat);
-        b.vigor = Math.max(0.2, b.vigor - settings.costFat);
-        FaunaAnimal baby = vitality.newAnimal();
-        baby.variant = FaunaVariants.nativeVariant(e.getEntity().getLocation());
-        animals.put(e.getEntity().getUniqueId(), baby);
-        for (Entity parent : new Entity[]{e.getMother(), e.getFather()})
-            parent.getWorld().spawnParticle(org.bukkit.Particle.HEART,
-                    parent.getLocation().add(0, 1.2, 0), 3, 0.3, 0.3, 0.3, 0);
-        log("{\"ev\":\"breed\"}");
     }
 
     @EventHandler
@@ -489,7 +338,7 @@ public final class FaunaModule implements Listener, EcoModule {
                     for (long i = 0; i < days; i++) vitality.advanceDay(an);
                     an.lastDay = nowDay();
                 }
-                penBreedingSince();
+                breeding.penBreedingSince();
                 persistence.save();
                 s.sendMessage("fastforward " + d + " days (day=" + nowDay() + ")");
             }
@@ -503,13 +352,13 @@ public final class FaunaModule implements Listener, EcoModule {
             }
             case "counttest" -> {
                 long key = FaunaPositions.regionKey(vitality.refLocation());
-                int before = countIn(key);
+                int before = spawning.countIn(key);
                 UUID fake = UUID.randomUUID();
                 FaunaAnimal fakeFaunaAnimal = new FaunaAnimal();
                 fakeFaunaAnimal.pen = "world:0:-61:0";
                 fakeFaunaAnimal.region = key;
                 animals.put(fake, fakeFaunaAnimal);
-                int after = countIn(key);
+                int after = spawning.countIn(key);
                 animals.remove(fake);
                 s.sendMessage("counttest: antes=" + before + " depois=" + after + " (esperado +1)");
             }
