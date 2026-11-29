@@ -26,12 +26,37 @@ Animal vigor, breeding, spawning and integration with the other modules.
 ## Status
 
 - Done: optional neglect death (off by default), hoglin in the Nether rules, spawn cap per chunk.
-- Pending: two-bot test, 30-day balance table, breeding caps, flora/sprout integration, module split.
+- Done: module split into `FaunaAnimal`, `FaunaSettings`, `FaunaHerd`, `FaunaPersistence`, `FaunaClock`, `FaunaCounters`, `FaunaVariants`, `FaunaVitality`, `FaunaBreeding`, `FaunaSpawning`, `FaunaProducts`, `FaunaRide`, `FaunaPen` and `FaunaCommands`; `FaunaModule` is the coordinator.
+- Done: per-pair/day, per-chunk/day and per-world caps, with `FaunaLimitsTest`.
+- Done: 30-day balance table below.
+- Pending: two-bot test. Mineflayer 4.39 has no protocol data for 26.3 (`No data available for version 26.3`). A ViaProxy bridge with a 1.21.4 client connects and spawns, but the server kicks both clients with `multiplayer.disconnect.invalid_player_movement`; needs a 26.3-capable bot or a proxy fix.
+- Pending: flora/sprout integration through `api` (M3.2/M3.3).
+
+## Caps
+
+| Key | Default | Meaning |
+|---|---|---|
+| `breeding.max-per-pair-per-day` | 1 | successful births for the same UUID pair in one in-game day; 0 disables |
+| `breeding.max-per-chunk-per-day` | 4 | successful births in one chunk in one in-game day; 0 disables |
+| `spawn.max-per-world` | 80 | managed animals per world before seeding and respawn stop |
+
+The caps count only births that reach the spawn call, apply to both `EntityBreedEvent` and the pen roll, and reset when the day changes. A blocked attempt logs `breed_blocked` with `reason=pair-cap` or `chunk-cap`.
+
+## Balance (30 days)
+
+Server: Paper 26.3, flat world, `day-seconds: 20`, `k: 0`, default pen chance `0.04`, death off. Six pigs, one composter and a water pool.
+
+| Run | Setup | Animals | Avg vigor | Meals | Births | Deaths | Stock |
+|---|---|---|---|---|---|---|---|
+| unmaintained | composter starts at 7, no water after setup | 6 | 0.20 | 7 | 0 | 0 | 0 |
+| maintained | water pool, composter refilled to 7 and `trough` re-registered each day | 10 | 0.779 | 61 | 4 | 0 | 4 |
+
+The maintained run hit the expected pen rate without reaching the chunk cap (4 births in 30 days, all at the same pen). The unmaintained run is the starvation floor: vigor hits the 0.2 floor and no birth happens without stock.
 
 ## Acceptance
 
 - No animal dies from neglect with the default config.
-- Two bots can feed and breed the same pair without duplicating the event.
+- Two bots can feed and breed the same pair without duplicating the event. **Blocked by bot protocol support; recorded as pending.**
 - `./gradlew :fauna:build` green.
 
 ---

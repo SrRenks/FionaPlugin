@@ -43,6 +43,16 @@ Copy the jars you want into the server's `plugins/` directory:
 | `/decay` | decay stats |
 | `/decay import`, `/decay simulate`, `/decay resync` | admin tools, permission `fiona.decay.admin` |
 
+## Fauna config
+
+`plugins/FionaFauna/config.yml` accepts the cap keys below, plus the existing vigor, water, spawn and catch-up keys.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `breeding.max-per-pair-per-day` | 1 | births for the same pair in one day; 0 disables |
+| `breeding.max-per-chunk-per-day` | 4 | births in one chunk in one day; 0 disables |
+| `spawn.max-per-world` | 80 | managed animals per world before spawning stops |
+
 ## Permissions
 
 - `fiona.decay.admin`: import, simulate, classify and damage inspection.
