@@ -18,7 +18,7 @@ import java.util.function.Consumer;
 final class FaunaCommands {
     record Wiring(JavaPlugin plugin, BiomeService biomeCore, FaunaSettings settings, FaunaHerd herd,
                   FaunaClock clock, FaunaCounters counters, FaunaVitality vitality, FaunaBreeding breeding,
-                  FaunaSpawning spawning, FaunaPersistence persistence, World world,
+                  FaunaSpawning spawning, FaunaPersistence persistence,
                   BooleanSupplier toggleTicking, Runnable tickRunnable, Consumer<String> log) {
     }
 
@@ -34,7 +34,6 @@ final class FaunaCommands {
     private final FaunaBreeding breeding;
     private final FaunaSpawning spawning;
     private final FaunaPersistence persistence;
-    private final World world;
     private final BooleanSupplier toggleTicking;
     private final Runnable tickRunnable;
     private final Consumer<String> log;
@@ -52,10 +51,14 @@ final class FaunaCommands {
         this.breeding = wiring.breeding();
         this.spawning = wiring.spawning();
         this.persistence = wiring.persistence();
-        this.world = wiring.world();
         this.toggleTicking = wiring.toggleTicking();
         this.tickRunnable = wiring.tickRunnable();
         this.log = wiring.log();
+    }
+
+    private static World world(CommandSender sender) {
+        return sender instanceof org.bukkit.entity.Player p ? p.getWorld()
+                : sender.getServer().getWorlds().get(0);
     }
 
     private long nowDay() {
@@ -71,7 +74,7 @@ final class FaunaCommands {
         switch (a[0]) {
             case "trough" -> {
                 if (a.length < 4) { s.sendMessage("uso: /fauna trough x y z"); return true; }
-                Location loc = new Location(world, Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
+                Location loc = new Location(world(s), Integer.parseInt(a[1]), Integer.parseInt(a[2]), Integer.parseInt(a[3]));
                 if (loc.getBlock().getType() != Material.COMPOSTER) { s.sendMessage("not a composter"); return true; }
                 pens.add(FaunaPositions.locKey(loc));
                 penLastBreed.putIfAbsent(FaunaPositions.locKey(loc), nowDay());
@@ -155,33 +158,33 @@ final class FaunaCommands {
                 s.sendMessage("fastforward " + d + " days (day=" + nowDay() + ")");
             }
             case "unloadchunk" -> {
-                boolean ok = world.unloadChunk(Integer.parseInt(a[1]) >> 4, Integer.parseInt(a[2]) >> 4);
+                boolean ok = world(s).unloadChunk(Integer.parseInt(a[1]) >> 4, Integer.parseInt(a[2]) >> 4);
                 s.sendMessage("unload=" + ok + " chunk=" + (Integer.parseInt(a[1]) >> 4) + "," + (Integer.parseInt(a[2]) >> 4));
             }
             case "loadchunk" -> {
-                world.loadChunk(Integer.parseInt(a[1]) >> 4, Integer.parseInt(a[2]) >> 4, true);
+                world(s).loadChunk(Integer.parseInt(a[1]) >> 4, Integer.parseInt(a[2]) >> 4, true);
                 s.sendMessage("load ok chunk=" + (Integer.parseInt(a[1]) >> 4) + "," + (Integer.parseInt(a[2]) >> 4));
             }
             case "counttest" -> {
-                long key = FaunaPositions.regionKey(vitality.refLocation());
-                int before = spawning.countIn(key);
+                long key = FaunaPositions.regionKey(vitality.refLocation(world(s)));
+                int before = spawning.countIn(world(s), key);
                 UUID fake = UUID.randomUUID();
                 FaunaAnimal fakeFaunaAnimal = new FaunaAnimal();
-                fakeFaunaAnimal.pen = "world:0:-61:0";
+                fakeFaunaAnimal.pen = world(s).getName() + ":0:-61:0";
                 fakeFaunaAnimal.region = key;
                 animals.put(fake, fakeFaunaAnimal);
-                int after = spawning.countIn(key);
+                int after = spawning.countIn(world(s), key);
                 animals.remove(fake);
                 s.sendMessage("counttest: antes=" + before + " depois=" + after + " (esperado +1)");
             }
             case "count" -> {
-                long key = FaunaPositions.regionKey(vitality.refLocation());
+                long key = FaunaPositions.regionKey(vitality.refLocation(world(s)));
                 Set<UUID> loaded = new HashSet<>();
                 int n = 0;
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
                     if (!FaunaTypes.isManaged(e.getType())) continue;
                     loaded.add(e.getUniqueId());
-                    if (w.equals(world) && FaunaPositions.regionKey(e.getLocation()) == key) n++;
+                    if (w.equals(world(s)) && FaunaPositions.regionKey(e.getLocation()) == key) n++;
                 }
                 int persisted = 0;
                 for (Map.Entry<UUID, FaunaAnimal> en : animals.entrySet())

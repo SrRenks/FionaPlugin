@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 /** Day advance, vigor, water, feeding and catch-up for the live herd. */
 final class FaunaVitality {
     record Wiring(BiomeService core, FaunaSettings settings, FaunaHerd herd, FaunaClock clock,
-                  FaunaCounters counters, Random rng, World world, Consumer<String> log, Runnable save) {
+                  FaunaCounters counters, Random rng, Consumer<String> log, Runnable save) {
     }
 
     private final BiomeService core;
@@ -31,7 +31,6 @@ final class FaunaVitality {
     private final FaunaClock clock;
     private final FaunaCounters counters;
     private final Random rng;
-    private final World world;
     private final Consumer<String> log;
     private final Runnable save;
     private final FaunaForage forage;
@@ -43,7 +42,6 @@ final class FaunaVitality {
         this.clock = wiring.clock();
         this.counters = wiring.counters();
         this.rng = wiring.rng();
-        this.world = wiring.world();
         this.log = wiring.log();
         this.save = wiring.save();
         this.forage = new FaunaForage(clock);
@@ -170,7 +168,7 @@ final class FaunaVitality {
             for (int dy = -2; dy <= 2; dy++)
                 for (int dz = -r; dz <= r; dz++) {
                     Location l = eye.clone().add(dx, dy, dz);
-                    if (!world.isChunkLoaded(l.getBlockX() >> 4, l.getBlockZ() >> 4)) continue;
+                    if (!e.getWorld().isChunkLoaded(l.getBlockX() >> 4, l.getBlockZ() >> 4)) continue;
                     Block b = l.getBlock();
                     if (b.getType() != Material.WATER) continue;
                     if (b.getRelative(BlockFace.UP).getType().isSolid()) continue;
@@ -186,7 +184,7 @@ final class FaunaVitality {
         return false;
     }
 
-    Location refLocation() {
+    Location refLocation(World world) {
         Player p = world.getPlayers().stream().findFirst().orElse(null);
         return p != null ? p.getLocation() : world.getSpawnLocation();
     }

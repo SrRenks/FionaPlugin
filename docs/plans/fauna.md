@@ -29,6 +29,7 @@ Animal vigor, breeding, spawning and integration with the other modules.
 - Done: module split into `FaunaAnimal`, `FaunaSettings`, `FaunaHerd`, `FaunaPersistence`, `FaunaClock`, `FaunaCounters`, `FaunaVariants`, `FaunaVitality`, `FaunaBreeding`, `FaunaSpawning`, `FaunaProducts`, `FaunaRide`, `FaunaPen` and `FaunaCommands`; `FaunaModule` is the coordinator.
 - Done: per-pair/day, per-chunk/day and per-world caps, with `FaunaLimitsTest`.
 - Done: 30-day balance table below.
+- Done: multi-world state. Each animal stores its world; water, vitality, breeding, products and commands use the entity/sender world; spawning seeds the first world and any world with players; old states infer the world from the pen.
 - Pending: two-bot test. Mineflayer 4.39 has no protocol data for 26.3 (`No data available for version 26.3`). A ViaProxy bridge with a 1.21.4 client connects and spawns, but the server kicks both clients with `multiplayer.disconnect.invalid_player_movement`; needs a 26.3-capable bot or a proxy fix.
 - Done: flora/sprout integration through `FloraService`/`SproutService`; grazing fallback, vigor and breeding multipliers, per-chunk/day cache (ADR 0005).
 

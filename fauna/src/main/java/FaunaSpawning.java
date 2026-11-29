@@ -9,8 +9,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -19,7 +21,7 @@ import java.util.function.Consumer;
 /** Natural-spawn mask and the region seeding/respawn pass. */
 final class FaunaSpawning implements Listener {
     record Wiring(BiomeService core, FaunaSettings settings, FaunaHerd herd, FaunaVitality vitality,
-                  Random rng, World world, Consumer<String> log) {
+                  Random rng, Consumer<String> log) {
     }
 
     private final BiomeService core;
@@ -27,9 +29,8 @@ final class FaunaSpawning implements Listener {
     private final FaunaHerd herd;
     private final FaunaVitality vitality;
     private final Random rng;
-    private final World world;
     private final Consumer<String> log;
-    private long lastSpawn;
+    private final Map<String, Long> lastSpawn = new HashMap<>();
 
     FaunaSpawning(Wiring wiring) {
         this.core = wiring.core();
@@ -37,7 +38,6 @@ final class FaunaSpawning implements Listener {
         this.herd = wiring.herd();
         this.vitality = wiring.vitality();
         this.rng = wiring.rng();
-        this.world = wiring.world();
         this.log = wiring.log();
     }
 
@@ -50,20 +50,29 @@ final class FaunaSpawning implements Listener {
     }
 
     void manageSpawn() {
+        World first = Bukkit.getWorlds().get(0);
+        for (World world : Bukkit.getWorlds()) {
+            if (!world.equals(first) && world.getPlayers().isEmpty()) continue;
+            manageSpawn(world);
+        }
+    }
+
+    private void manageSpawn(World world) {
         if (settings.maxPerWorld > 0 && countWorld(world) >= settings.maxPerWorld) return;
-        long key = FaunaPositions.regionKey(vitality.refLocation());
-        if (!herd.seeded.contains(key)) {
-            herd.seeded.add(key);
-            for (int i = 0; i < settings.k; i++) spawnIn(key);
-            lastSpawn = System.currentTimeMillis();
-            log.accept("{\"ev\":\"seed\",\"region\":" + key + ",\"k\":" + settings.k + "}");
+        long key = FaunaPositions.regionKey(vitality.refLocation(world));
+        String seededKey = world.getName() + ":" + key;
+        if (!herd.seeded.contains(seededKey)) {
+            herd.seeded.add(seededKey);
+            for (int i = 0; i < settings.k; i++) spawnIn(world, key);
+            lastSpawn.put(seededKey, System.currentTimeMillis());
+            log.accept("{\"ev\":\"seed\",\"world\":\"" + world.getName() + "\",\"region\":" + key + ",\"k\":" + settings.k + "}");
             return;
         }
         long now = System.currentTimeMillis();
-        if (now - lastSpawn < settings.respawnMs) return;
-        if (countIn(key) >= settings.k) return;
-        spawnIn(key);
-        lastSpawn = now;
+        if (now - lastSpawn.getOrDefault(seededKey, 0L) < settings.respawnMs) return;
+        if (countIn(world, key) >= settings.k) return;
+        spawnIn(world, key);
+        lastSpawn.put(seededKey, now);
     }
 
     private int countWorld(World w) {
@@ -90,20 +99,25 @@ final class FaunaSpawning implements Listener {
         return n;
     }
 
-    int countIn(long key) {
+    int countIn(World world, long key) {
         Set<UUID> loaded = new HashSet<>();
         int n = 0;
-        for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
+        for (LivingEntity e : world.getLivingEntities()) {
             if (!FaunaTypes.isManaged(e.getType())) continue;
             loaded.add(e.getUniqueId());
-            if (w.equals(world) && FaunaPositions.regionKey(e.getLocation()) == key) n++;
+            if (FaunaPositions.regionKey(e.getLocation()) == key) n++;
         }
-        for (var en : herd.animals.entrySet())
-            if (en.getValue().pen != null && en.getValue().region == key && !loaded.contains(en.getKey())) n++;
+        for (var en : herd.animals.entrySet()) {
+            FaunaAnimal a = en.getValue();
+            if (a.world == null && a.pen == null && !world.equals(Bukkit.getWorlds().get(0))) continue;
+            if (a.world != null && !a.world.equals(world.getName())) continue;
+            if (a.pen != null && !a.pen.startsWith(world.getName() + ":")) continue;
+            if (a.region == key && !loaded.contains(en.getKey())) n++;
+        }
         return n;
     }
 
-    private void spawnIn(long key) {
+    private void spawnIn(World world, long key) {
         int x = (int) (key >> 32) * FaunaPositions.REGION + rng.nextInt(FaunaPositions.REGION);
         int z = (int) (key & 0xffffffffL) * FaunaPositions.REGION + rng.nextInt(FaunaPositions.REGION);
         int y = world.getHighestBlockYAt(x, z) + 1;
