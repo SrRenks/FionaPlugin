@@ -8,7 +8,7 @@ Minecraft Paper plugin suite for ecology gameplay: fauna, flora, sprout and deca
 ./gradlew build
 ```
 
-Requires Java 21 toolchain and Paper API 26.3.
+Requires JDK 25 and Paper API 26.3.
 
 ## Modules
 

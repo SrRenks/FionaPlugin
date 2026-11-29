@@ -13,14 +13,18 @@ review_cycle: "monthly"
 
 - [x] M0 - monorepo scaffold, module split, build and tests.
 - [x] M1 - Core services: `ServerClock` (persisted), `SeasonService` stub, `FionaCommand`, `FionaServices`.
-- [ ] M2 - Decay: profiles, multi-world, hotspot persistence and worst-first clay repair (done); chunk debt and crack levels remain.
-- [ ] M3 - Fauna split done, caps and 30-day table done; two-bot blocked by bot protocol, Flora/Sprout pending.
-- [ ] M4 - CoreProtect adapter, CI and docs.
+- [x] M2 - Decay: profiles, hotspot persistence, worst-first repair, chunk debt, crack levels and the S1-S4 campaign done; the world-aware tracker key remains as a separate gap.
+- [ ] M3 - Fauna split, caps and 30-day table done; two-bot blocked by bot protocol; Flora/Sprout closeouts and the flora/sprout api integration pending.
+- [x] M4 - CoreProtect adapter, CI and docs.
 - [ ] M5 - Seasons plugin.
 
 ## Next
 
-M1 starts with `ServerClock` in `api`, consumed by `fauna` and `decay`.
+M3.2/M3.3 close Flora and Sprout, then expose their foraging data through `api` and finish the Fauna integration. M5 is the seasons plugin.
+
+## Approval
+
+A milestone is approved only when its acceptance checks are documented and signed off, not when the build is green. The build and CI prove the code compiles and the tests pass; they do not approve gameplay.
 
 ---
 

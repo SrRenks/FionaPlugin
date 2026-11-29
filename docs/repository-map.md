@@ -33,6 +33,15 @@ FionaPlugin/
 └── .github/workflows/ci.yml
 ```
 
+| Module | Owns | Build output |
+|---|---|---|
+| `api` | contracts and pure helpers | library, bundled into `core` |
+| `core` | biome data, clock, season stub, `/fiona` | `core/build/libs/core-0.1.0.jar` |
+| `fauna` | animal vigor, breeding, spawning, riding | `fauna/build/libs/fauna-0.1.0.jar` |
+| `flora` | crop growth, drought, harvest | `flora/build/libs/flora-0.1.0.jar` |
+| `sprout` | tree growth filter and density | `sprout/build/libs/sprout-0.1.0.jar` |
+| `decay` | structure decay, hotspots, repair | `decay/build/libs/decay-0.1.0.jar` |
+
 `seasons/` is reserved and not created until the sixth plugin exists.
 
 ---
