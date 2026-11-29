@@ -49,7 +49,7 @@ final class CrackOverlay {
         for (Map.Entry<String, Strain> e : registered.entrySet()) {
             Strain s = e.getValue();
             if (s.damage < 0.05 || sent > MAX_SENT) continue;
-            if (!houseDetection.getAsBoolean() || !houseAt(s.x, s.y, s.z)) continue;
+            if (!houseDetection.getAsBoolean() || !houseAt(s.world, s.x, s.y, s.z)) continue;
             World w = server.getWorld(s.world);
             if (w == null || w.getPlayers().isEmpty()) continue;
             Block b = w.getBlockAt(s.x, s.y, s.z);
@@ -84,8 +84,8 @@ final class CrackOverlay {
         }
     }
 
-    private boolean houseAt(int x, int y, int z) {
-        StructureTracker.Cluster c = structures.at(x, y, z);
+    private boolean houseAt(String world, int x, int y, int z) {
+        StructureTracker.Cluster c = structures.at(world, x, y, z);
         return c != null && (c.house || c.wasHouse);
     }
 }

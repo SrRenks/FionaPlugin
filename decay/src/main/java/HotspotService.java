@@ -81,7 +81,7 @@ final class HotspotService {
     void open(Strain s, Block b) {
         DecayPolicy.Kind policy = hooks.policy(b);
         if (policy == DecayPolicy.Kind.NONE || policy == DecayPolicy.Kind.COSMETIC) return;
-        StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
+        StructureTracker.Cluster c = structures.at(s.world, s.x, s.y, s.z);
         if (c == null) return;
         if (hotspots.containsKey(c.id)) return;
         int needed = Math.max(4, Math.min(20, c.volume() / 24));
@@ -93,7 +93,7 @@ final class HotspotService {
 
     /** After a rupture, a cracked hotspot reopens on another part of the same cluster. */
     void afterBreak(Strain s, Block b) {
-        StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
+        StructureTracker.Cluster c = structures.at(s.world, s.x, s.y, s.z);
         Hotspot prior = c == null ? null : hotspots.get(c.id);
         if (prior != null && prior.cracked()) {
             for (Long k : new ArrayList<>(prior.signals().keySet())) prune(k);
@@ -230,7 +230,7 @@ final class HotspotService {
     /** In a ruin, item frames, armor stands and paintings drop their contents and vanish. */
     private void decayEntities(World world, Hotspot h) {
         if (!entitiesEnabled || h.entitiesDecayed()) return;
-        StructureTracker.Cluster c = structures.at(h.minX, h.minY, h.minZ);
+        StructureTracker.Cluster c = structures.at(h.world, h.minX, h.minY, h.minZ);
         if (c == null || !c.ruin) return;
         h.markEntitiesDecayed();
         org.bukkit.util.BoundingBox box = new org.bukkit.util.BoundingBox(

@@ -41,6 +41,13 @@ Config: `interval-seconds: 1200`, `damage-per-hit: 0.08`, `signal-ttl-seconds: 0
 
 Pass in all scenarios: no exception or WARN in `latest.log`, counters match, visible crack is connected.
 
+## World and seasons (2026-11-29)
+
+- `StructureTracker` keys now include the world, so identical coordinates in two worlds are distinct clusters; `StructureTrackerTest` covers 12 cases including the multiworld case.
+- `SweepEngine` multiplies the block rate by `SeasonService.decayFactor(world)`; the default is 1.0 without FionaSeasons.
+- Runtime smoke: five planks imported and simulated, `registered=5`, no WARN/exception.
+- The campaign numbers below predate the season factor; G6 reruns S1-S4 on the final matrix.
+
 ## Campaign results (2026-11-28)
 
 Run on Paper 26.3 with JDK 25, fresh flat worlds, the config above, a restart between runs and no `/reload`. The jars came from `*/build/libs`; `online-mode=true` and a valid flat `generator-settings` kept `latest.log` free of server warnings.

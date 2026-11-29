@@ -76,11 +76,11 @@ final class DecayPersistence {
                 s.lastTick = root.getLong(k + ".lastTick", 0L);
                 if (s.lastTick <= 0) s.lastTick = hooks.nowTicks();
                 registered.put(k, s);
-                structures.add(x, yy, z);
+                structures.add(s.world, x, yy, z);
             }
             Map<Integer, String> clusterWorlds = new HashMap<>();
             for (Strain s : registered.values()) {
-                StructureTracker.Cluster c = structures.at(s.x, s.y, s.z);
+                StructureTracker.Cluster c = structures.at(s.world, s.x, s.y, s.z);
                 if (c != null) clusterWorlds.putIfAbsent(c.id, s.world);
             }
             for (StructureTracker.Cluster c : structures.clusters().values()) {
@@ -151,7 +151,7 @@ final class DecayPersistence {
             World world = server.getWorld(parts[0]);
             if (world == null) continue;
             int x = Integer.parseInt(parts[1]), yy = Integer.parseInt(parts[2]), z = Integer.parseInt(parts[3]);
-            StructureTracker.Cluster c = structures.at(x, yy, z);
+            StructureTracker.Cluster c = structures.at(parts[0], x, yy, z);
             if (c == null) continue;
             int maxX = root.getInt(k + ".maxX", x), maxY = root.getInt(k + ".maxY", yy), maxZ = root.getInt(k + ".maxZ", z);
             Hotspot h = new Hotspot(parts[0], c, x, yy, z, maxX, maxY, maxZ, root.getInt(k + ".needed", 4));
