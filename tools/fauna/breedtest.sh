@@ -56,22 +56,14 @@ if [ "$farm_ready" -ne 1 ]; then
   echo "farm not ready at $X $Y $((Z + 2))" >&2
   exit 1
 fi
+# Keep summon -> love in one short burst: without players the fresh entities
+# leave the AI-active window quickly, so no readiness poll here.
+SEND_DELAY=0.2
 send "summon minecraft:pig $X $Y $Z"
 send "summon minecraft:pig $((X + 2)) $Y $Z"
-sleep 1
-send "execute if entity @e[type=minecraft:pig,x=$X,y=$((Y - 1)),z=$Z,distance=..10] run say PIGS_READY"
-pigs_ready=0
-for _ in $(seq 1 15); do
-  sleep 1
-  if grep -aq 'PIGS_READY' "$SERVER_DIR/server.log" 2>/dev/null; then pigs_ready=1; break; fi
-done
-if [ "$pigs_ready" -ne 1 ]; then
-  echo "pigs not ready at $X $Y $Z" >&2
-  exit 1
-fi
 send "fauna vigor 1"
 send "execute as @e[type=minecraft:pig,x=$X,y=$((Y - 1)),z=$Z,distance=..10] run data merge entity @s {InLove:600}"
-sleep 10
+sleep 15
 
 after=$(count_breeds)
 after=${after:-0}

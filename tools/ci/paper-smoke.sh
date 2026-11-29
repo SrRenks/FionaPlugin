@@ -30,6 +30,12 @@ curl -fsSL "$url" -o "$SERVER_DIR/paper.jar"
 cat > "$SERVER_DIR/eula.txt" <<'EULA'
 eula=true
 EULA
+cat > "$SERVER_DIR/spigot.yml" <<SPIGOT
+world-settings:
+  default:
+    entity-activation-range:
+      animals: 0
+SPIGOT
 cat > "$SERVER_DIR/server.properties" <<PROPS
 online-mode=false
 server-port=$PORT
