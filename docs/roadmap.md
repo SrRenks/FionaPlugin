@@ -20,7 +20,7 @@ review_cycle: "monthly"
 
 ## Next
 
-M3.2/M3.3 close Flora and Sprout, then expose their foraging data through `api` and finish the Fauna integration. M5 is the seasons plugin.
+M3.2/M3.3 close Flora and Sprout; the Fauna foraging integration is done. The two-bot check needs a 26.3-capable client. M5 is the seasons plugin.
 
 ## Approval
 
