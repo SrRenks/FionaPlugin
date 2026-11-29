@@ -65,6 +65,17 @@ S4's outside warnings use any solid face of the wall, so they can land on z=9 or
 
 No player joined, so the overlay itself was not inspected; `CrackNetworkTest` covers the 4-connected geometry that the overlay draws.
 
+## Campaign results (2026-11-29, seasons)
+
+Re-run on Paper 26.3 with FionaSeasons (Spring 0.90 factor). S1/S2/S4 passed with the expected scaled numbers; S3 passed `restored=1 pruned=44`.
+
+| Run | Evidence |
+|---|---|
+| S1 | 80 planks, 6 chunks, 20 sweeps: `0.1728144`, registered 80, broken 0 |
+| S2 | one plank: hotspot `needed=4`, 4 signals, `RACHADURA`, rupture call 15, `-1.0` |
+| S3 | 117 wall: `restored=1 pruned=44`, restored `0.0`, pruned `-1.0` |
+| S4 | 274 wall: `0.190087` then `0.285134`, `needed=11`, 8 signals, cracks 0 |
+
 ## Alignment
 
 `docs/plans/decay.md`, `docs/decisions/0003-crack-model.md` and `0004-clay-repair.md` must match the shipped config names and behavior.
