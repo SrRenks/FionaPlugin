@@ -86,6 +86,7 @@ final class FaunaSpawning implements Listener {
         String prefix = w.getName() + ":";
         for (var en : herd.animals.entrySet()) {
             String pen = en.getValue().pen;
+            if (pen == null && en.getValue().world == null && !w.equals(Bukkit.getWorlds().get(0))) continue;
             if (pen != null && pen.startsWith(prefix) && !loaded.contains(en.getKey())) n++;
         }
         return n;
