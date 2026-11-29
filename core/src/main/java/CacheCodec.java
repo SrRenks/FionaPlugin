@@ -19,8 +19,18 @@ public final class CacheCodec {
         for (String key : speciesKeys) out.writeUTF(key);
     }
 
+    /** Full cache payload, including the species keys needed to rebuild the registry maps. */
+    public record ReadResult(float[] table, int biomes, List<String> species) {
+    }
+
     /** Reads the cache; returns null when schema or hash do not match. */
     public static float[] read(DataInput in, int schema, String hash) throws IOException {
+        ReadResult result = readResult(in, schema, hash);
+        return result == null ? null : result.table();
+    }
+
+    /** Reads the cache and the species keys; null on schema, hash or key mismatch. */
+    public static ReadResult readResult(DataInput in, int schema, String hash) throws IOException {
         if (in.readInt() != schema) return null;
         if (!hash.equals(in.readUTF())) return null;
         int biomes = in.readInt();
@@ -30,8 +40,9 @@ public final class CacheCodec {
         for (int i = 0; i < table.length; i++) table[i] = in.readFloat();
         int keys = in.readInt();
         if (keys != species) return null;
-        for (int i = 0; i < keys; i++) in.readUTF();
-        return table;
+        List<String> speciesKeys = new java.util.ArrayList<>(keys);
+        for (int i = 0; i < keys; i++) speciesKeys.add(in.readUTF());
+        return new ReadResult(table, biomes, speciesKeys);
     }
 
     /** Species keys stored in the cache, read after the table. */

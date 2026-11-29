@@ -26,6 +26,9 @@ public final class CacheCodecTest {
                 new DataInputStream(new ByteArrayInputStream(raw)), 21, "zzz") == null, true);
         check("schema errado rejeita", CacheCodec.read(
                 new DataInputStream(new ByteArrayInputStream(raw)), 22, "abc123") == null, true);
+        var full = CacheCodec.readResult(new DataInputStream(new ByteArrayInputStream(raw)), 21, "abc123");
+        check("readResult devolve species", full != null && full.species().equals(List.of("minecraft:pig", "minecraft:cow")), true);
+        check("readResult devolve biomes", full != null && full.biomes() == 1, true);
         System.out.println("Resumo: " + pass + " PASS · " + fail + " FAIL");
         if (fail > 0) System.exit(1);
     }

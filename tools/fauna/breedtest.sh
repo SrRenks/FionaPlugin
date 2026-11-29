@@ -10,6 +10,7 @@ Z=${Z:-0}
 Y=${Y:--59}
 FIFO="$SERVER_DIR/console.fifo"
 EVENTS="$SERVER_DIR/plugins/FionaFauna/events.log"
+SERVER_LOG=${SERVER_LOG:-$SERVER_DIR/server.log}
 
 if [ ! -p "$FIFO" ]; then
   echo "missing console FIFO: $FIFO" >&2
@@ -50,7 +51,7 @@ send "execute if block $X $Y $((Z + 2)) minecraft:wheat[age=7] run say FARM_READ
 farm_ready=0
 for _ in $(seq 1 20); do
   sleep 1
-  if grep -aq 'FARM_READY' "$SERVER_DIR/server.log" 2>/dev/null; then farm_ready=1; break; fi
+  if grep -aq 'FARM_READY' "$SERVER_LOG" 2>/dev/null; then farm_ready=1; break; fi
 done
 if [ "$farm_ready" -ne 1 ]; then
   echo "farm not ready at $X $Y $((Z + 2))" >&2
