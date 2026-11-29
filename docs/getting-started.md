@@ -42,6 +42,7 @@ Copy the jars you want into the server's `plugins/` directory:
 | `/sprout` | tree growth stats |
 | `/decay` | decay stats |
 | `/decay import`, `/decay simulate`, `/decay resync` | admin tools, permission `fiona.decay.admin` |
+| `/seasons` | season, progress and days to next season |
 
 ## Fauna config
 
@@ -56,6 +57,10 @@ Copy the jars you want into the server's `plugins/` directory:
 ## Sprout config
 
 `plugins/FionaSprout/config.yml` accepts `sprout.enabled` (true), `sprout.base-chance` (0.15), `sprout.density` (true), `sprout.min-tree-distance` (3) and `sprout.stats-seconds` (0, disabled).
+
+## Seasons config
+
+`plugins/FionaSeasons/config.yml` accepts `seasons.enabled` (true), `seasons.days-per-season` (28) and `seasons.start` (`SPRING`, `SUMMER`, `AUTUMN`, `WINTER`). The calendar is global and follows the core clock.
 
 ## Flora config
 

@@ -88,6 +88,7 @@ printf '%s\n' \
   "fauna vigor 1" \
   "fauna fastforward 1" \
   "fiona status" \
+  "seasons" \
   "flora stats" \
   "sprout" \
   "fauna status" \
@@ -101,13 +102,18 @@ done
 wait "$server_pid" 2>/dev/null || true
 server_pid=0
 
-for marker in "Fiona:" "FionaCore" "FionaFauna" "FionaFlora" "FionaSprout" "FionaDecay"; do
+for marker in "Fiona:" "FionaCore" "FionaFauna" "FionaFlora" "FionaSprout" "FionaDecay" "FionaSeasons"; do
   if ! grep -aq "$marker" server.log; then
     echo "missing marker: $marker" >&2
     tr '>' '\n' < server.log | tail -50 >&2
     exit 1
   fi
 done
+if ! grep -aq 'season=SPRING' server.log; then
+  echo "seasons did not override the no-op service" >&2
+  tr '>' '\n' < server.log | tail -60 >&2
+  exit 1
+fi
 if grep -aqE "Could not load|NoClassDefFoundError|NoSuchMethodError|UnsupportedClassVersionError|generated an exception" server.log; then
   echo "runtime failure" >&2
   tr '>' '\n' < server.log | tail -60 >&2

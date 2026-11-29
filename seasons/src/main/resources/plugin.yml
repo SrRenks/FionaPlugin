@@ -1,0 +1,8 @@
+name: FionaSeasons
+version: '${version}'
+main: SeasonsPlugin
+api-version: '1.21'
+depend: [FionaCore]
+commands:
+  seasons:
+    description: Season status

@@ -19,6 +19,7 @@ review_cycle: "quarterly"
 | 0006 | Validate shared breeding with a server-side fixture | accepted | 2026-11-28 |
 | 0007 | Paper 26.1.2 API floor, 26.3 production gate | accepted | 2026-11-28 |
 | 0008 | Defer the 26.3 bot protocol port | accepted | 2026-11-29 |
+| 0009 | Four-season game-day calendar | accepted | 2026-11-29 |
 
 ---
 

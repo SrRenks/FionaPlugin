@@ -20,6 +20,7 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 | `fauna` | animal vigor, saturation, breeding, spawning |
 | `flora` | crop growth, drought, harvest |
 | `sprout` | tree growth filter and forest density |
+| `seasons` | `SeasonService` implementation: four-season calendar and factors |
 | `decay` | structure registry, hotspots, cracks, repair |
 
 ## Dependency rules
@@ -53,3 +54,9 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 - Production runtime: Paper `26.3`; CI builds it with
   `-PpaperApi=26.3.build.263-stable` and runs a real server smoke.
 - The 26.1.2 client lab uses two 26.1 bots. It does not replace the 26.3 smoke.
+
+## Season effects
+
+`seasons` registers `SeasonService` over the core no-op. Flora and Sprout scale
+growth, Fauna scales breeding aptitude, and Decay scales its rate through
+`SeasonFactors`; missing seasons falls back to 1.0.

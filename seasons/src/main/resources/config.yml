@@ -1,0 +1,6 @@
+seasons:
+  enabled: true
+  # Calendar length per season in in-game days.
+  days-per-season: 28
+  # SPRING, SUMMER, AUTUMN or WINTER.
+  start: SPRING

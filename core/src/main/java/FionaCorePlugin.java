@@ -30,7 +30,7 @@ public final class FionaCorePlugin extends JavaPlugin implements org.bukkit.comm
         boolean decay = core.loadDecay(new File(dir, "decay.yml"));
         getServer().getServicesManager().register(BiomeService.class, core, this, ServicePriority.Normal);
         getServer().getServicesManager().register(ServerClock.class, clock, this, ServicePriority.Normal);
-        getServer().getServicesManager().register(SeasonService.class, new NoopSeasonService(), this, ServicePriority.Normal);
+        getServer().getServicesManager().register(SeasonService.class, new NoopSeasonService(), this, ServicePriority.Low);
         getServer().getScheduler().runTaskTimer(this, () -> clock.advance(20L), 20L, 20L);
         loadClock();
         getServer().getScheduler().runTaskTimer(this, this::saveClock, 6000L, 6000L);
