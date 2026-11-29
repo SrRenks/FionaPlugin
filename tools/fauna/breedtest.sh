@@ -22,7 +22,7 @@ fi
 
 send() {
   printf '%s\n' "$1" > "$FIFO"
-  sleep 0.4
+  sleep "${SEND_DELAY:-0.8}"
 }
 
 count_breeds() {
@@ -40,17 +40,30 @@ before=${before:-0}
 # only AI-active for a short window, so keep summon -> love in one burst.
 send "fauna fastforward 1"
 send "forceload add $X $Z"
-sleep 1
+sleep 2
 # 5x5 mature wheat in the same chunk as the pigs: 25/16 crops within radius 4
 # gives food 1.0, so the aptitude roll cannot cancel the breed for lack of food.
 send "fill $((X - 2)) $((Y - 1)) $((Z + 2)) $((X + 2)) $((Y - 1)) $((Z + 6)) minecraft:farmland"
 send "fill $((X - 2)) $Y $((Z + 2)) $((X + 2)) $Y $((Z + 6)) minecraft:wheat[age=7]"
-sleep 1
+sleep 2
+send "execute if block $X $Y $((Z + 2)) minecraft:wheat[age=7] run say FARM_READY"
+farm_ready=0
+for _ in $(seq 1 20); do
+  sleep 1
+  if grep -aq 'FARM_READY' "$SERVER_DIR/server.log" 2>/dev/null; then farm_ready=1; break; fi
+done
+if [ "$farm_ready" -ne 1 ]; then
+  echo "farm not ready at $X $Y $((Z + 2))" >&2
+  exit 1
+fi
+# Keep summon -> love in one short burst: without players the fresh entities
+# leave the AI-active window quickly, so no readiness poll here.
+SEND_DELAY=0.2
 send "summon minecraft:pig $X $Y $Z"
 send "summon minecraft:pig $((X + 2)) $Y $Z"
 send "fauna vigor 1"
 send "execute as @e[type=minecraft:pig,x=$X,y=$((Y - 1)),z=$Z,distance=..10] run data merge entity @s {InLove:600}"
-sleep 10
+sleep 15
 
 after=$(count_breeds)
 after=${after:-0}

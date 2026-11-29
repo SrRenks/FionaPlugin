@@ -13,6 +13,15 @@ JAVA_BIN=${JAVA_BIN:-java}
 mkdir -p "$SERVER_DIR/plugins"
 rm -rf "${SERVER_DIR:?}/world" "${SERVER_DIR:?}/logs" "${SERVER_DIR:?}/plugins"/*
 cp "$PLUGIN_DIR"/*.jar "$SERVER_DIR/plugins/"
+mkdir -p "$SERVER_DIR/plugins/FionaFauna"
+cat > "$SERVER_DIR/plugins/FionaFauna/config.yml" <<'CFG'
+k: 0
+day-seconds: 20
+death.enabled: false
+breeding.requires-fat: true
+breeding.min-vigor: 0.5
+breeding.cost-vigor: 0.3
+CFG
 
 builds=$(curl -fsSL "https://fill.papermc.io/v3/projects/paper/versions/${PAPER_VERSION}/builds")
 url=$(printf '%s' "$builds" | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["downloads"]["server:default"]["url"])')
@@ -21,6 +30,12 @@ curl -fsSL "$url" -o "$SERVER_DIR/paper.jar"
 cat > "$SERVER_DIR/eula.txt" <<'EULA'
 eula=true
 EULA
+cat > "$SERVER_DIR/spigot.yml" <<SPIGOT
+world-settings:
+  default:
+    entity-activation-range:
+      animals: 0
+SPIGOT
 cat > "$SERVER_DIR/server.properties" <<PROPS
 online-mode=false
 server-port=$PORT
