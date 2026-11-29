@@ -87,6 +87,10 @@ printf '%s\n' \
   "summon minecraft:chicken 2 -59 0" \
   "fauna vigor 1" \
   "fauna fastforward 1" \
+  "fill 10 -60 0 14 -60 0 minecraft:oak_planks" \
+  "decay import 10 -60 0 14 -60 0" \
+  "decay simulate 2" \
+  "decay status" \
   "fiona status" \
   "seasons" \
   "flora stats" \
@@ -109,6 +113,11 @@ for marker in "Fiona:" "FionaCore" "FionaFauna" "FionaFlora" "FionaSprout" "Fion
     exit 1
   fi
 done
+if ! grep -aq 'registered=5' server.log; then
+  echo "decay import did not register the five planks" >&2
+  tr '>' '\n' < server.log | tail -60 >&2
+  exit 1
+fi
 if ! grep -aq 'season=SPRING' server.log; then
   echo "seasons did not override the no-op service" >&2
   tr '>' '\n' < server.log | tail -60 >&2

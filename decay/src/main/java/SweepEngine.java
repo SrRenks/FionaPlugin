@@ -103,7 +103,7 @@ final class SweepEngine {
 
     /** Policy for a registered block: redstone exempt, houses structural, decoration cosmetic. */
     DecayPolicy.Kind policyKind(Block b) {
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        StructureTracker.Cluster c = structures.at(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
         boolean redstone = DecayRegistry.touchesRedstone(b);
         String name = b.getType().name();
         if (redstone && DecayPolicy.isRedstoneMasonry(name)) redstone = false;
@@ -137,7 +137,7 @@ final class SweepEngine {
         float base = rateAt0(b, kind);
         base *= (float) FionaServices.seasons().decayFactor(b.getWorld());
         base *= (float) exposureOf(b);
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        StructureTracker.Cluster c = structures.at(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
         if (c != null && c.ruin) base *= 0.5f;
         StructureProfile.Kind profile = c == null ? StructureProfile.Kind.DECORATION : c.profile;
         if (!settings.houseDetection() || profile == null) profile = StructureProfile.Kind.DECORATION;
@@ -174,7 +174,7 @@ final class SweepEngine {
 
     /** Cosmetic wear: vines and cobwebs, never destruction. */
     private void cosmeticWear(Block b) {
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        StructureTracker.Cluster c = structures.at(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
         int placed = c == null ? 0 : Disrepair.place(b.getWorld(), c, 1, 1);
         if (placed == 0) placed = Disrepair.cosmetic(b.getWorld(), b, rng);
         if (placed > 0) counters.cosmeticWear++;
@@ -191,7 +191,7 @@ final class SweepEngine {
         hooks.auditRemoval(before);
         hooks.afterBreak(s, b);
         registry.remove(key);
-        structures.remove(s.x, s.y, s.z);
+        structures.remove(s.world, s.x, s.y, s.z);
         counters.broken++;
         hooks.info("Decay: quebrou " + key + " (" + s.material
                 + ", rate=" + rate + ") — " + hooks.stats());
@@ -210,7 +210,7 @@ final class SweepEngine {
                     || n.getType() == Material.VINE || n.getType() == Material.COBWEB;
             if (supported) continue;
             registry.remove(nk);
-            structures.remove(n.getX(), n.getY(), n.getZ());
+            structures.remove(n.getWorld().getName(), n.getX(), n.getY(), n.getZ());
             Material was = n.getType();
             hooks.auditRemoval(n.getState());
             n.setType(Material.AIR, false);

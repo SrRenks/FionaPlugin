@@ -87,7 +87,7 @@ public final class StructureClassifier {
     /** Reclassifies the cluster after a placement, bounded by volume. */
     void maybeClassify(Block b) {
         if (!houseDetection.getAsBoolean()) return;
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        StructureTracker.Cluster c = structures.at(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
         if (c == null || c.volume() < 8 || c.volume() % 4 != 0) return;
         classify(c, b.getWorld());
     }

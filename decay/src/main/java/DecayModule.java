@@ -194,7 +194,7 @@ public final class DecayModule implements EcoModule, Listener {
     public void onPlace(BlockPlaceEvent e) {
         if (!enabled) return;
         Block b = e.getBlockPlaced();
-        structures.add(b.getX(), b.getY(), b.getZ());
+        structures.add(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
         classifier.maybeClassify(b);
         int kind = DecayRegistry.kindOf(b.getType());
         if (kind < 0) {
@@ -212,8 +212,8 @@ public final class DecayModule implements EcoModule, Listener {
         if (!enabled) return;
         Block b = e.getBlock();
         if (hotspotService.removeByPlayer(e.getPlayer(), b)) return;
-        structures.remove(b.getX(), b.getY(), b.getZ());
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        structures.remove(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
+        StructureTracker.Cluster c = structures.at(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
         if (c != null && c.house) classifier.classify(c, b.getWorld());
     }
 
@@ -248,7 +248,7 @@ public final class DecayModule implements EcoModule, Listener {
         for (Block b : blocks) {
             String oldKey = DecayRegistry.key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
             Strain s = registered.remove(oldKey);
-            structures.remove(b.getX(), b.getY(), b.getZ());
+            structures.remove(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
             hotspotService.lostSignal(b.getX(), b.getY(), b.getZ());
             Block to = b.getRelative(dir);
             if (s == null) continue;
@@ -256,14 +256,14 @@ public final class DecayModule implements EcoModule, Listener {
             moved.damage = s.damage;
             moved.lastTick = nowTicks();
             registered.put(DecayRegistry.key(to.getWorld().getName(), to.getX(), to.getY(), to.getZ()), moved);
-            StructureTracker.Cluster c = structures.add(to.getX(), to.getY(), to.getZ());
+            StructureTracker.Cluster c = structures.add(to.getWorld().getName(), to.getX(), to.getY(), to.getZ());
             classifier.markDirty(to.getWorld().getName(), c.id);
         }
     }
 
     /** Command helper: prints the cluster data for a position in one world. */
     public String classifyAt(World world, int x, int y, int z) {
-        StructureTracker.Cluster c = structures.at(x, y, z);
+        StructureTracker.Cluster c = structures.at(world.getName(), x, y, z);
         if (c == null) return "no structure at " + x + "," + y + "," + z;
         classifier.classify(c, world);
         return "volume=" + c.volume() + " bbox=" + c.minX + "," + c.minY + "," + c.minZ
@@ -327,7 +327,7 @@ public final class DecayModule implements EcoModule, Listener {
                     Strain imported = new Strain(world.getName(), x, y, z, b.getType(), kind);
                     imported.lastTick = nowTicks();
                     registered.put(DecayRegistry.key(world.getName(), x, y, z), imported);
-                    structures.add(x, y, z);
+                    structures.add(world.getName(), x, y, z);
                     n++;
                 }
             }
@@ -387,7 +387,7 @@ public final class DecayModule implements EcoModule, Listener {
             if (b.getType() == s.material) continue;
             if (b.getType().isAir()) {
                 registered.remove(key);
-                structures.remove(s.x, s.y, s.z);
+                structures.remove(s.world, s.x, s.y, s.z);
                 pruned++;
             } else {
                 int kind = DecayRegistry.kindOf(b.getType());

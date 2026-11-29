@@ -60,3 +60,8 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 `seasons` registers `SeasonService` over the core no-op. Flora and Sprout scale
 growth, Fauna scales breeding aptitude, and Decay scales its rate through
 `SeasonFactors`; missing seasons falls back to 1.0.
+
+## Decay tracker
+
+`StructureTracker` keys include the world name. The same coordinate in the
+overworld and the Nether cannot merge into one cluster.

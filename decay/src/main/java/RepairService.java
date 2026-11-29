@@ -55,7 +55,7 @@ final class RepairService {
         ItemStack hand = e.getItem();
         if (hand == null || hand.getType() != Material.CLAY_BALL || e.getClickedBlock() == null) return;
         Block b = e.getClickedBlock();
-        StructureTracker.Cluster c = structures.at(b.getX(), b.getY(), b.getZ());
+        StructureTracker.Cluster c = structures.at(b.getWorld().getName(), b.getX(), b.getY(), b.getZ());
         Strain s = registered.get(DecayRegistry.key(b.getWorld().getName(), b.getX(), b.getY(), b.getZ()));
         if (s == null || s.damage <= 0) return;
         long now = clock.getAsLong();
