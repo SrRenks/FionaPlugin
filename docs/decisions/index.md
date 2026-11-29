@@ -16,6 +16,7 @@ review_cycle: "quarterly"
 | 0003 | Crack as a tessellated network with levels | accepted | 2026-11-28 |
 | 0004 | Clay repairs worst blocks first | accepted | 2026-11-28 |
 | 0005 | Foraging signals between flora, sprout and fauna | accepted | 2026-11-28 |
+| 0006 | Validate shared breeding with a server-side fixture | accepted | 2026-11-28 |
 
 ---
 

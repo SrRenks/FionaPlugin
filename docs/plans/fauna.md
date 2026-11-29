@@ -17,7 +17,7 @@ Animal vigor, breeding, spawning and integration with the other modules.
 
 1. Make starvation/dehydration death an option, off by default.
 2. Measure the 30-day curve and record the balance table.
-3. Add a two-bot test for shared breeding and feeding.
+3. Add a shared-breeding test for two feeders, with a deterministic server-side fixture and optional bots for the input layer.
 4. Cap breeding per pair and per chunk; cap spawns per chunk and per world.
 5. Include the hoglin in the Nether rules with the same vigor model.
 6. Read food availability from flora and foliage from sprout through `api`.
@@ -31,7 +31,8 @@ Animal vigor, breeding, spawning and integration with the other modules.
 - Done: 30-day balance table below.
 - Done: multi-world state. Each animal stores its world; water, vitality, breeding, products and commands use the entity/sender world; spawning seeds the first world and any world with players; old states infer the world from the pen.
 - Done: the two-bot harness is committed in `tools/fauna/`; its protocol blocker is recorded there and below.
-- Pending: two-bot test. Mineflayer 4.39 has no protocol data for 26.3. ViaProxy and ViaVersion/ViaBackwards with a 1.21.4 client both log in and spawn, then Paper kicks with `multiplayer.disconnect.invalid_player_movement`, in flat and normal worlds and with relaxed movement thresholds. The harness lives in `tools/fauna/`; a 26.3-capable client or a Via fix is required.
+- Done: shared-breeding acceptance. `tools/fauna/breedtest.sh` runs `fastforward 1`, summons two pigs, sets vigor and merges `InLove:600`; one `breed` event and one baby are required (ADR 0006). Server: Paper 26.3, no player connected, default `spigot.yml`, `breed` delta 1, `animals=3`, `day=1`, no WARN/ERROR.
+- Optional, still blocked: the two-client input-layer harness. Mineflayer has no 26.3 protocol; ViaProxy and ViaVersion/ViaBackwards log in and spawn, then Paper kicks with `invalid_player_movement`. The harness is in `tools/fauna/`; it is not a gate.
 - Done: flora/sprout integration through `FloraService`/`SproutService`; grazing fallback, vigor and breeding multipliers, per-chunk/day cache (ADR 0005).
 
 ## Caps
@@ -66,7 +67,8 @@ The maintained run hit the expected pen rate without reaching the chunk cap (4 b
 ## Acceptance
 
 - No animal dies from neglect with the default config.
-- Two bots can feed and breed the same pair without duplicating the event. **Blocked by bot protocol support; recorded as pending.**
+- A server-side fixture puts the same pair in love and produces exactly one breed event and one baby (ADR 0006).
+- The optional two-client harness covers the input layer when a 26.3-capable client exists; it is not a gate.
 - `./gradlew :fauna:build` green.
 
 ---

@@ -24,10 +24,10 @@ function start(name) {
       const pigs = Object.values(bot.entities).filter(e => e.name === 'pig')
       log(name, 'ROUND', round, 'pigs', pigs.length)
       for (const p of pigs) {
-        const carrot = bot.inventory.items().find(i => i.name === 'carrot')
-        if (!carrot) { log(name, 'NO_CARROT'); break }
+        const wheat = bot.inventory.items().find(i => i.name === 'wheat')
+        if (!wheat) { log(name, 'NO_WHEAT'); break }
         try {
-          await bot.equip(carrot, 'hand')
+          await bot.equip(wheat, 'hand')
           await bot.lookAt(p.position.offset(0, 0.8, 0))
           await bot.activateEntity(p)
           log(name, 'FED', p.id)

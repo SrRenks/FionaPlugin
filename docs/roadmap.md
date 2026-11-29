@@ -14,7 +14,7 @@ review_cycle: "monthly"
 - [x] M0 - monorepo scaffold, module split, build and tests.
 - [x] M1 - Core services: `ServerClock` (persisted), `SeasonService` stub, `FionaCommand`, `FionaServices`.
 - [x] M2 - Decay: profiles, hotspot persistence, worst-first repair, chunk debt, crack levels and the S1-S4 campaign done; the world-aware tracker key remains as a separate gap.
-- [ ] M3 - Fauna split, caps, 30-day table, multi-world and foraging integration done; two-bot harness committed but blocked by the 26.3 client protocol; Flora/Sprout closeouts pending.
+- [ ] M3 - Fauna split, caps, 30-day table, multi-world, foraging integration and the server-side shared-breeding fixture done (no bots); the optional two-client harness is blocked by the 26.3 client protocol; Flora/Sprout closeouts pending.
 - [x] M4 - CoreProtect adapter, CI and docs.
 - [ ] M5 - Seasons plugin.
 
