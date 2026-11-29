@@ -74,3 +74,7 @@ The maintained run hit the expected pen rate without reaching the chunk cap (4 b
 ---
 
 [← Back to plans](index.md)
+
+## Bot protocol study
+
+A 26.3 alias spike reached login but failed on login/configuration packet schemas; see [bot-26.3-port.md](bot-26.3-port.md) and ADR 0008. No bot fork is carried.
