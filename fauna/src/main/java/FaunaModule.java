@@ -50,12 +50,13 @@ public final class FaunaModule implements Listener, EcoModule {
     private final Set<Long> seeded = herd.seeded;
     private final Map<String, Long> penLastBreed = herd.penLastBreed;
     private final Queue<LivingEntity> catchupQueue = herd.catchupQueue;
-    private final FaunaPersistence persistence;
+    private FaunaPersistence persistence;
     private final Random rng = new Random();
-    private long lastSpawn = 0, lastWantDay = -1, simBaseDay = 0, simOffset = 0;
-    private long fillOk = 0, fillFail = 0, eatSkip = 0, eatNoStock = 0, mealsTotal = 0;
+    private long lastSpawn = 0, lastWantDay = -1;
     private boolean ticking = true;
     private FaunaSettings settings;
+    private FaunaClock clock;
+    private final FaunaCounters counters = new FaunaCounters();
     private final JavaPlugin plugin;
     private final BiomeService biomeCore;
     private World world;
@@ -63,7 +64,6 @@ public final class FaunaModule implements Listener, EcoModule {
     public FaunaModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
         this.biomeCore = core;
-        this.persistence = new FaunaPersistence(plugin, herd, this::nowDay, day -> simBaseDay = day);
     }
 
     @Override
@@ -72,10 +72,11 @@ public final class FaunaModule implements Listener, EcoModule {
     @Override
     public void enable() {
         settings = FaunaSettings.from(plugin.getConfig());
+        clock = new FaunaClock(settings.daySeconds);
+        persistence = new FaunaPersistence(plugin, herd, clock::nowDay, clock::baseDay);
         world = plugin.getServer().getWorlds().get(0);
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         persistence.load();
-        simOffset = 0;
         new BukkitRunnable() { @Override public void run() { tick(); } }.runTaskTimer(plugin, 20L, 20L);
         new BukkitRunnable() { @Override public void run() { persistence.save(); } }.runTaskTimer(plugin, 600L, 600L);
         new BukkitRunnable() { @Override public void run() { drainCatchup(); } }.runTaskTimer(plugin, 1L, 1L);
@@ -87,32 +88,7 @@ public final class FaunaModule implements Listener, EcoModule {
         persistence.save();
     }
 
-    private long nowDay() { return simBaseDay + (FionaServices.clock().ticks() + simOffset) / (20L * settings.daySeconds); }
-
-    private String nativeVariant(Location loc) {
-        Biome biome = loc.getWorld().getBiome(loc);
-        Registry<Biome> reg = Bukkit.getRegistry(Biome.class);
-        boolean warm = reg.getTagValues(TAG_WARM).contains(biome);
-        boolean cold = reg.getTagValues(TAG_COLD).contains(biome);
-        if (warm && !cold) return "warm";
-        if (cold && !warm) return "cold";
-        return "temperate";
-    }
-
-    private static String variantOf(LivingEntity e) {
-        if (e instanceof Pig p) return p.getVariant().getKey().getKey();
-        if (e instanceof Cow c) return c.getVariant().getKey().getKey();
-        if (e instanceof Chicken ch) return ch.getVariant().getKey().getKey();
-        return "temperate";
-    }
-
-    private static int variantOrder(String v) {
-        return switch (v) {
-            case "warm" -> 1;
-            case "cold" -> 2;
-            default -> 0;
-        };
-    }
+    private long nowDay() { return clock.nowDay(); }
 
     private FaunaAnimal newAnimal() {
         FaunaAnimal a = new FaunaAnimal();
@@ -152,7 +128,7 @@ public final class FaunaModule implements Listener, EcoModule {
             FaunaAnimal a = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
             long ms = System.currentTimeMillis();
             if (ms - a.waterChecked > settings.waterTtlMs) { a.hasWater = checkWater(e); a.waterChecked = ms; }
-            a.variant = variantOf(e);
+            a.variant = FaunaVariants.variantOf(e);
             if (a.pen == null) a.pen = nearestPen(e);
             else {
                 Location penLoc = str2loc(a.pen);
@@ -237,7 +213,7 @@ public final class FaunaModule implements Listener, EcoModule {
                 double vApt = 1.0;
                 if (biomeCore.loaded("fauna")) {
                     Biome penBiome = penLoc.getWorld().getBiome(penLoc);
-                    String bestVariant = nativeVariant(penLoc);
+                    String bestVariant = FaunaVariants.nativeVariant(penLoc);
                     vApt = biomeCore.aptitude("fauna", penBiome, "minecraft:pig", bestVariant);
                 }
                 if (rng.nextDouble() >= pairs * settings.penBreedChance * vApt) continue;
@@ -260,13 +236,13 @@ public final class FaunaModule implements Listener, EcoModule {
         a.hydration = Math.max(0, a.hydration - 0.2);
         a.saturation = Math.max(0, a.saturation - 0.1);
         if (a.satiety < 0.5) {
-            if (rng.nextDouble() >= a.appetite) { eatSkip++; }
-            else if (!consumeMeal(a)) { eatNoStock++; }
+            if (rng.nextDouble() >= a.appetite) { counters.eatSkip++; }
+            else if (!consumeMeal(a)) { counters.eatNoStock++; }
             else {
                 a.satiety = 1.0;
                 a.saturation = Math.min(1.0, a.saturation + 0.4);
-                mealsTotal++;
-                if (a.greedy && rng.nextDouble() < 0.35) { if (consumeMeal(a)) mealsTotal++; }
+                counters.meals++;
+                if (a.greedy && rng.nextDouble() < 0.35) { if (consumeMeal(a)) counters.meals++; }
             }
         }
         if (a.hasWater && rng.nextDouble() < 0.85) a.hydration = 1.0;
@@ -370,7 +346,7 @@ public final class FaunaModule implements Listener, EcoModule {
         int y = world.getHighestBlockYAt(x, z) + 1;
         Location spawnLoc = new Location(world, x + 0.5, y, z + 0.5);
         Biome biome = world.getBiome(spawnLoc);
-        String nativeV = nativeVariant(spawnLoc);
+        String nativeV = FaunaVariants.nativeVariant(spawnLoc);
         EntityType[] types = {EntityType.PIG, EntityType.COW, EntityType.SHEEP, EntityType.CHICKEN, EntityType.RABBIT};
         List<EntityType> allowed = new ArrayList<>();
         for (EntityType t : types) {
@@ -385,7 +361,7 @@ public final class FaunaModule implements Listener, EcoModule {
         Entity spawned = world.spawnEntity(spawnLoc, type);
         FaunaAnimal na = newAnimal();
         na.variant = nativeV;
-        applyVariant(spawned, nativeV);
+        FaunaVariants.applyVariant(spawned, nativeV);
         animals.put(spawned.getUniqueId(), na);
         log("{\"ev\":\"spawn\",\"type\":\"" + type + "\",\"variant\":\"" + nativeV + "\"}");
     }
@@ -492,7 +468,7 @@ public final class FaunaModule implements Listener, EcoModule {
         FaunaAnimal b = animals.computeIfAbsent(e.getFather().getUniqueId(), key -> newAnimal());
         double apt = biomeCore.loaded("fauna")
                 ? biomeCore.aptitude("fauna", e.getEntity().getLocation().getWorld().getBiome(e.getEntity().getLocation()),
-                    "minecraft:" + e.getEntityType().getKey().getKey(), variantOf((LivingEntity) e.getMother()))
+                    "minecraft:" + e.getEntityType().getKey().getKey(), FaunaVariants.variantOf((LivingEntity) e.getMother()))
                 : 1.0;
         if (Math.min(a.vigor, b.vigor) < settings.minFat) {
             e.setCancelled(true);
@@ -509,7 +485,7 @@ public final class FaunaModule implements Listener, EcoModule {
         a.vigor = Math.max(0.2, a.vigor - settings.costFat);
         b.vigor = Math.max(0.2, b.vigor - settings.costFat);
         FaunaAnimal baby = newAnimal();
-        baby.variant = nativeVariant(e.getEntity().getLocation());
+        baby.variant = FaunaVariants.nativeVariant(e.getEntity().getLocation());
         animals.put(e.getEntity().getUniqueId(), baby);
         for (Entity parent : new Entity[]{e.getMother(), e.getFather()})
             parent.getWorld().spawnParticle(org.bukkit.Particle.HEART,
@@ -544,7 +520,7 @@ public final class FaunaModule implements Listener, EcoModule {
             plugin.getServer().getScheduler().runTask(plugin, () -> {
                 Block b2 = e.getClickedBlock();
                 if (b2.getBlockData() instanceof Levelled after) {
-                    if (after.getLevel() > lv) fillOk++; else fillFail++;
+                    if (after.getLevel() > lv) counters.fillOk++; else counters.fillFail++;
                 }
             });
         }
@@ -638,7 +614,7 @@ public final class FaunaModule implements Listener, EcoModule {
                     if (isManaged(e.getType())) {
                         FaunaAnimal an = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
                         an.variant = v;
-                        applyVariant(e, v);
+                        FaunaVariants.applyVariant(e, v);
                         n++;
                     }
                 s.sendMessage("variant=" + v + " on " + n + " animals");
@@ -650,13 +626,13 @@ public final class FaunaModule implements Listener, EcoModule {
                     String info = an == null ? "no state"
                             : String.format("vigor=%.2f sat=%.2f hyd=%.2f satur=%.2f pen=%s hw=%s var=%s lastDay=%d",
                             an.vigor, an.satiety, an.hydration, an.saturation, an.pen != null, an.hasWater,
-                            variantOf(e), an.lastDay);
+                            FaunaVariants.variantOf(e), an.lastDay);
                     s.sendMessage("an " + e.getLocation().getBlockX() + "," + e.getLocation().getBlockZ() + " " + info);
                 }
             }
             case "fastforward" -> {
                 long d = Math.max(1, Long.parseLong(a[1]));
-                simOffset += d * 20L * settings.daySeconds;
+                clock.addOffset(d * 20L * settings.daySeconds);
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
                     if (!isManaged(e.getType())) continue;
                     FaunaAnimal an = animals.computeIfAbsent(e.getUniqueId(), key -> newAnimal());
@@ -743,7 +719,7 @@ public final class FaunaModule implements Listener, EcoModule {
                     if (penLoc == null || penLoc.getBlock().getType() != Material.COMPOSTER) continue;
                     if (penLoc.getBlock().getBlockData() instanceof Levelled lev) stock += lev.getLevel();
                 }
-                s.sendMessage("lenha fillOk=" + fillOk + " fillFail=" + fillFail + " meals=" + mealsTotal + " skip=" + eatSkip + " semEstoque=" + eatNoStock);
+                s.sendMessage("lenha fillOk=" + counters.fillOk + " fillFail=" + counters.fillFail + " meals=" + counters.meals + " skip=" + counters.eatSkip + " semEstoque=" + counters.eatNoStock);
                 s.sendMessage("animals=" + n + " avgVigor=" + (n == 0 ? 0 : fat / n)
                         + " pens=" + pens.size() + " levels=" + stock + " day=" + nowDay());
             }
@@ -752,17 +728,6 @@ public final class FaunaModule implements Listener, EcoModule {
     }
 
     private void pluginLog(String msg) { plugin.getLogger().info(msg); }
-
-    private void applyVariant(Entity e, String key) {
-        Key k = Key.key("minecraft", key);
-        if (e instanceof Pig p) p.setVariant(p.getVariant().getKey().equals(k) ? p.getVariant() : variantRef(Pig.Variant.class, k));
-    }
-
-    private <T extends Keyed> T variantRef(Class<T> type, Key key) {
-        Registry<T> reg = Bukkit.getRegistry(type);
-        T v = reg == null ? null : reg.get(key);
-        return v;
-    }
 
     private void log(String json) {
         try (java.io.FileWriter fw = new java.io.FileWriter(new File(plugin.getDataFolder(), "events.log"), true)) {
