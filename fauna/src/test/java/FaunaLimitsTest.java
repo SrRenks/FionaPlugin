@@ -32,6 +32,7 @@ public final class FaunaLimitsTest {
         chunk.recordChunk("world", 10, 10);
         check("chunk no cap", !chunk.allowChunk("world", 10, 10));
         check("outro chunk livre", chunk.allowChunk("world", 200, 10));
+        check("mesmo chunk em outro mundo", chunk.allowChunk("world_nether", 10, 10));
 
         chunk.prune(2);
         check("prune limpa o dia", chunk.allowChunk("world", 10, 10));
