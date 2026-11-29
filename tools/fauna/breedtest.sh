@@ -15,6 +15,10 @@ if [ ! -p "$FIFO" ]; then
   echo "missing console FIFO: $FIFO" >&2
   exit 1
 fi
+if ! compgen -G "$SERVER_DIR/plugins/*[Ff]lora*.jar" >/dev/null; then
+  echo "missing FionaFlora.jar; the fixture needs food 1.0 for a deterministic aptitude" >&2
+  exit 1
+fi
 
 send() {
   printf '%s\n' "$1" > "$FIFO"
@@ -36,6 +40,12 @@ before=${before:-0}
 # only AI-active for a short window, so keep summon -> love in one burst.
 send "fauna fastforward 1"
 send "forceload add $X $Z"
+sleep 1
+# 5x5 mature wheat in the same chunk as the pigs: 25/16 crops within radius 4
+# gives food 1.0, so the aptitude roll cannot cancel the breed for lack of food.
+send "fill $((X - 2)) $((Y - 1)) $((Z + 2)) $((X + 2)) $((Y - 1)) $((Z + 6)) minecraft:farmland"
+send "fill $((X - 2)) $Y $((Z + 2)) $((X + 2)) $Y $((Z + 6)) minecraft:wheat[age=7]"
+sleep 1
 send "summon minecraft:pig $X $Y $Z"
 send "summon minecraft:pig $((X + 2)) $Y $Z"
 send "fauna vigor 1"
