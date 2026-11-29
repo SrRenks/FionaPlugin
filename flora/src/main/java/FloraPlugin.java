@@ -11,6 +11,7 @@ public final class FloraPlugin extends JavaPlugin implements CommandExecutor {
 
     @Override
     public void onEnable() {
+        saveDefaultConfig();
         BiomeService service = getServer().getServicesManager().load(BiomeService.class);
         if (service == null) {
             getLogger().severe("FionaCore missing: Flora disabled.");

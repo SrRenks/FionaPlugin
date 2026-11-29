@@ -53,6 +53,10 @@ Copy the jars you want into the server's `plugins/` directory:
 | `breeding.max-per-chunk-per-day` | 4 | births in one chunk in one day; 0 disables |
 | `spawn.max-per-world` | 80 | managed animals per world before spawning stops |
 
+## Flora config
+
+`plugins/FionaFlora/config.yml` accepts `crop.enabled` (default true), `crop.base-chance` (0.20) and `crop.dry-limit` (3 server days). The values are clamped and a warning is logged when clamped.
+
 ## Permissions
 
 - `fiona.decay.admin`: import, simulate, classify and damage inspection.

@@ -1,0 +1,7 @@
+crop:
+  # Enable the crop rules. Disable to leave all growth and harvesting vanilla.
+  enabled: true
+  # Base growth permit; aptitude, soil and light scale it down.
+  base-chance: 0.20
+  # Server days of dry farmland before the crop dies.
+  dry-limit: 3

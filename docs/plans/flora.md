@@ -25,14 +25,26 @@ Crop growth, drought, harvest and biome aptitude.
 
 ## Status
 
-- Done: drought now counts server days per 8x8 cell.
-- Pending: crop set, irrigation and greenhouse, harvest/bonemeal tuning, benchmark, module split.
+- Done: drought counts server days per 8x8 cell.
+- Done: config ships with `crop.enabled`, `base-chance` and `dry-limit`; invalid values are clamped with a warning.
+- Done: growth permit, harvest multiplier and drought are pure `FloraRules` with `FloraRulesTest`; `FloraConfigTest` checks the shipped config.
+- Done: `FloraService` is registered and the 9x9x9 scan is bounded by loaded chunks.
+- Out of this cycle: crop allowlist, greenhouse/irrigation, visual warning and the module split; they remain future mechanics, not blockers for the current config scope.
+
+## Config
+
+| Key | Default | Meaning |
+|---|---|---|
+| `crop.enabled` | true | enable the crop rules; false leaves growth/harvest vanilla |
+| `crop.base-chance` | 0.20 | base growth permit; aptitude/soil/light scale it |
+| `crop.dry-limit` | 3 | server days of dry farmland before death |
 
 ## Acceptance
 
 - Drought advances once per day per crop.
-- A greenhouse keeps crops alive through a drought.
-- `./gradlew :flora:build` green.
+- Invalid values are clamped; the default config loads.
+- `FloraRulesTest` and `FloraConfigTest` pass.
+- `./gradlew :flora:build` green and the runtime smoke enables Flora.
 
 ---
 
