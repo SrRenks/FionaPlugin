@@ -42,7 +42,6 @@ final class FaunaBreeding implements Listener {
     }
 
     void penBreedingSince() {
-        limits.prune(clock.nowDay());
         for (String pen : herd.pens) {
             long last = herd.penLastBreed.getOrDefault(pen, clock.nowDay());
             long days = Math.min(30, clock.nowDay() - last);
@@ -53,7 +52,9 @@ final class FaunaBreeding implements Listener {
     }
 
     private void penBreeding(String penOnly, int days) {
+        long firstDay = clock.nowDay() - days + 1;
         for (int d = 0; d < days; d++) {
+            limits.prune(firstDay + d);
             for (String pen : herd.pens) {
                 if (penOnly != null && !pen.equals(penOnly)) continue;
                 var penLoc = FaunaPositions.str2loc(pen);
