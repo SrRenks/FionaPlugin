@@ -51,10 +51,15 @@ public final class SproutModule implements EcoModule, Listener, SproutService {
 
     @Override
     public void enable() {
-        baseChance = plugin.getConfig().getDouble("sprout.base-chance", 0.15);
+        double configuredChance = plugin.getConfig().getDouble("sprout.base-chance", 0.15);
+        int configuredDistance = plugin.getConfig().getInt("sprout.min-tree-distance", 3);
+        baseChance = SproutRules.clamp(configuredChance);
+        minTreeDistance = SproutRules.radius(configuredDistance);
         density = plugin.getConfig().getBoolean("sprout.density", true);
-        minTreeDistance = Math.max(1, plugin.getConfig().getInt("sprout.min-tree-distance", 3));
         enabled = plugin.getConfig().getBoolean("sprout.enabled", true);
+        if (baseChance != configuredChance || minTreeDistance != configuredDistance) {
+            plugin.getLogger().warning("Sprout: clamped sprout.base-chance to 0..1 and min-tree-distance>=1");
+        }
         if (!enabled) return;
         if (!registered) {
             plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -92,7 +97,7 @@ public final class SproutModule implements EcoModule, Listener, SproutService {
                 ? core.aptitude("sprout", bloco.getWorld().getBiome(bloco.getLocation()),
                     "minecraft:" + tipo.getKey().getKey(), "temperate")
                 : 1.0;
-        double permit = baseChance * (0.4 + 0.6 * apt);
+        double permit = SproutRules.permit(baseChance, apt);
         attempts++;
         if (rng.nextDouble() > permit) {
             event.setCancelled(true);
@@ -133,7 +138,7 @@ public final class SproutModule implements EcoModule, Listener, SproutService {
                     String name = world.getBlockAt(x + dx, y + dy, z + dz).getType().name();
                     if (name.endsWith("_LOG") || name.endsWith("_LEAVES")) canopy++;
                 }
-        return Math.min(1.0, canopy / 64.0);
+        return SproutRules.foliage(canopy);
     }
 
     private static boolean chunksLoaded(World world, int x, int z, int r) {
