@@ -17,6 +17,11 @@ session.
   validation.
 - Decay world-aware structure keys and season decay factor.
 
+### Fixed
+
+- Species-specific hand feeding; vanilla now consumes the item and sets love.
+- Pen animals eat beside the composter within 1.5 blocks instead of climbing it.
+
 ### Evidence
 
 - Build 26.1.2 and 26.3 green.

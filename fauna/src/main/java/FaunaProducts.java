@@ -86,13 +86,14 @@ final class FaunaProducts implements Listener {
     public void onFeed(PlayerInteractEntityEvent e) {
         if (!FaunaTypes.isManaged(e.getRightClicked().getType())) return;
         ItemStack hand = e.getPlayer().getInventory().getItemInMainHand();
-        if (hand.getType() != Material.WHEAT) return;
+        if (!FaunaFood.accepts(e.getRightClicked().getType(), hand.getType())) return;
         FaunaAnimal a = herd.animals.computeIfAbsent(e.getRightClicked().getUniqueId(), key -> vitality.newAnimal());
         if (a.satiety >= 0.5) {
             e.getPlayer().sendActionBar(Component.text("Not hungry."));
             return;
         }
-        hand.setAmount(hand.getAmount() - 1);
+        // The vanilla interaction consumes the item and sets love; only the
+        // Fauna satiety bookkeeping belongs here.
         a.satiety = 1.0;
         log.accept("{\"ev\":\"handfeed\",\"food\":" + 1.0 + "}");
     }
