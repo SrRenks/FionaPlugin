@@ -28,6 +28,7 @@ Runtime services and shared configuration. Clock, seasons stub and command base 
 - Done: `CoreDefaultsTest` validates the four resources and rejects malformed/future-schema inputs.
 - Done: `/fiona status` reads the registered `SeasonService` instead of hardcoding `NONE`.
 - Done: the permission catalog in `getting-started.md` covers the open feature commands and `fiona.decay.admin`.
+- Done: the unused `FionaCommand` was removed; `ApiContractTest` covers the no-op season and the four real seasons.
 
 ## Validation
 
