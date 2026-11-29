@@ -72,7 +72,7 @@ public final class SproutModuleTest {
     }
 
     private static Path findSource() {
-        for (String candidate : new String[] {"src/SproutModule.java", "tools/ranchtest/src/SproutModule.java"}) {
+        for (String candidate : new String[] {"sprout/src/main/java/SproutModule.java", "src/SproutModule.java"}) {
             Path path = Paths.get(candidate);
             if (Files.isRegularFile(path)) return path;
         }

@@ -16,7 +16,6 @@ final class SeasonCalendar {
     }
 
     Season season(long day) {
-        long year = Math.floorDiv(Math.max(0, day), daysPerSeason * ORDER.length);
         long within = Math.floorMod(Math.max(0, day), daysPerSeason * ORDER.length);
         long slot = within / daysPerSeason;
         return ORDER[(int) ((startIndex + slot) % ORDER.length)];

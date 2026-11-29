@@ -21,10 +21,7 @@ import java.util.Random;
  * 8x8 cell fatigue. Everything event-driven, no per-tick sweep.
  */
 public final class Flora implements Listener, FloraService {
-    private static final double[][] BIOME = {
-        // plains, forest, jungle, desert, taiga, swamp, savanna, snowy
-        {1.0, 0.9, 0.8, 0.2, 0.4, 0.7, 0.7, 0.3},
-    };
+
 
     private final JavaPlugin plugin;
     private BiomeService core;
