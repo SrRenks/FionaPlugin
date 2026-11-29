@@ -12,7 +12,7 @@ import java.util.UUID;
 final class FaunaHerd {
     final Map<UUID, FaunaAnimal> animals = new HashMap<>();
     final Set<String> pens = new HashSet<>();
-    final Set<Long> seeded = new HashSet<>();
+    final Set<String> seeded = new HashSet<>();
     final Map<String, Long> penLastBreed = new HashMap<>();
     final Queue<LivingEntity> catchupQueue = new ArrayDeque<>();
 }

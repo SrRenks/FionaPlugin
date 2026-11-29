@@ -38,7 +38,6 @@ public final class FaunaModule implements Listener, EcoModule {
     private final FaunaHerd herd = new FaunaHerd();
     private final Map<UUID, FaunaAnimal> animals = herd.animals;
     private final Set<String> pens = herd.pens;
-    private final Set<Long> seeded = herd.seeded;
     private final Map<String, Long> penLastBreed = herd.penLastBreed;
     private final Queue<LivingEntity> catchupQueue = herd.catchupQueue;
     private FaunaPersistence persistence;
@@ -57,7 +56,6 @@ public final class FaunaModule implements Listener, EcoModule {
     private final FaunaCounters counters = new FaunaCounters();
     private final JavaPlugin plugin;
     private final BiomeService biomeCore;
-    private World world;
 
     public FaunaModule(JavaPlugin plugin, BiomeService core) {
         this.plugin = plugin;
@@ -72,18 +70,17 @@ public final class FaunaModule implements Listener, EcoModule {
         settings = FaunaSettings.from(plugin.getConfig());
         clock = new FaunaClock(settings.daySeconds);
         persistence = new FaunaPersistence(plugin, herd, clock::nowDay, clock::baseDay);
-        world = plugin.getServer().getWorlds().get(0);
         vitality = new FaunaVitality(new FaunaVitality.Wiring(
-                biomeCore, settings, herd, clock, counters, rng, world, this::log, persistence::save));
+                biomeCore, settings, herd, clock, counters, rng, this::log, persistence::save));
         breeding = new FaunaBreeding(new FaunaBreeding.Wiring(
                 biomeCore, settings, herd, vitality, clock, rng, this::log));
         spawning = new FaunaSpawning(new FaunaSpawning.Wiring(
-                biomeCore, settings, herd, vitality, rng, world, this::log));
+                biomeCore, settings, herd, vitality, rng, this::log));
         products = new FaunaProducts(new FaunaProducts.Wiring(herd, vitality, rng, this::log));
         ride = new FaunaRide(new FaunaRide.Wiring(herd, vitality, this::log));
         penService = new FaunaPen(new FaunaPen.Wiring(plugin, herd, clock, counters, this::log));
         commands = new FaunaCommands(new FaunaCommands.Wiring(plugin, biomeCore, settings, herd, clock,
-                counters, vitality, breeding, spawning, persistence, world,
+                counters, vitality, breeding, spawning, persistence,
                 () -> { ticking = !ticking; return ticking; }, this::tick, this::log));
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         plugin.getServer().getPluginManager().registerEvents(breeding, plugin);

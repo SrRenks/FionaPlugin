@@ -38,6 +38,10 @@ final class FaunaPersistence {
             a.pen = y.getString(id + ".pen", null);
             a.region = y.getLong(id + ".region", Long.MIN_VALUE);
             a.world = y.getString(id + ".world", null);
+            if (a.world == null && a.pen != null) {
+                int colon = a.pen.indexOf(':');
+                if (colon > 0) a.world = a.pen.substring(0, colon);
+            }
             herd.animals.put(UUID.fromString(id), a);
         }
         herd.pens.addAll(y.getStringList("pens"));
