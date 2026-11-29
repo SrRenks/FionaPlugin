@@ -30,7 +30,8 @@ Animal vigor, breeding, spawning and integration with the other modules.
 - Done: per-pair/day, per-chunk/day and per-world caps, with `FaunaLimitsTest`.
 - Done: 30-day balance table below.
 - Done: multi-world state. Each animal stores its world; water, vitality, breeding, products and commands use the entity/sender world; spawning seeds the first world and any world with players; old states infer the world from the pen.
-- Pending: two-bot test. Mineflayer 4.39 has no protocol data for 26.3 (`No data available for version 26.3`). A ViaProxy bridge with a 1.21.4 client connects and spawns, but the server kicks both clients with `multiplayer.disconnect.invalid_player_movement`; needs a 26.3-capable bot or a proxy fix.
+- Done: the two-bot harness is committed in `tools/fauna/`; its protocol blocker is recorded there and below.
+- Pending: two-bot test. Mineflayer 4.39 has no protocol data for 26.3. ViaProxy and ViaVersion/ViaBackwards with a 1.21.4 client both log in and spawn, then Paper kicks with `multiplayer.disconnect.invalid_player_movement`, in flat and normal worlds and with relaxed movement thresholds. The harness lives in `tools/fauna/`; a 26.3-capable client or a Via fix is required.
 - Done: flora/sprout integration through `FloraService`/`SproutService`; grazing fallback, vigor and breeding multipliers, per-chunk/day cache (ADR 0005).
 
 ## Caps
