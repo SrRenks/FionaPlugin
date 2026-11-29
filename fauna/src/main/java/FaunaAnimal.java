@@ -12,4 +12,6 @@ final class FaunaAnimal {
     double vApt = 1.0;
     boolean greedy;
     long region = Long.MIN_VALUE;
+    String world;
+    int bx, by, bz;
 }

@@ -30,7 +30,7 @@ Animal vigor, breeding, spawning and integration with the other modules.
 - Done: per-pair/day, per-chunk/day and per-world caps, with `FaunaLimitsTest`.
 - Done: 30-day balance table below.
 - Pending: two-bot test. Mineflayer 4.39 has no protocol data for 26.3 (`No data available for version 26.3`). A ViaProxy bridge with a 1.21.4 client connects and spawns, but the server kicks both clients with `multiplayer.disconnect.invalid_player_movement`; needs a 26.3-capable bot or a proxy fix.
-- Pending: flora/sprout integration through `api` (M3.2/M3.3).
+- Done: flora/sprout integration through `FloraService`/`SproutService`; grazing fallback, vigor and breeding multipliers, per-chunk/day cache (ADR 0005).
 
 ## Caps
 
@@ -41,6 +41,14 @@ Animal vigor, breeding, spawning and integration with the other modules.
 | `spawn.max-per-world` | 80 | managed animals per world before seeding and respawn stop |
 
 The caps count only births that reach the spawn call, apply to both `EntityBreedEvent` and the pen roll, and reset when the day changes. A blocked attempt logs `breed_blocked` with `reason=pair-cap` or `chunk-cap`.
+
+## Foraging
+
+- `foodAvailability` = mature `Ageable` crops within 4 blocks / 16, clamped to 0..1.
+- `foliage` = logs and leaves within 4 blocks / 64, clamped to 0..1.
+- Without a composter meal: `food >= 0.5` and a 50% roll graze (satiety 1, saturation +0.4, no crop consumed).
+- Vigor gain x `0.9 + 0.1 * foliage`; breeding aptitude x `0.9 + 0.1 * food`.
+- Both signals are cached per world, chunk and day; a missing flora/sprout plugin means 0.
 
 ## Balance (30 days)
 

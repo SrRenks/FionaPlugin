@@ -15,7 +15,7 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 
 | Module | Responsibility |
 |---|---|
-| `api` | `EcoModule`, `BiomeService` and future services (`ServerClock`, `SeasonService`, `DecayService`) |
+| `api` | `EcoModule`, `BiomeService`, `ServerClock`, `SeasonService`, `FloraService`, `SproutService` |
 | `core` | plugin runtime, biome data, cache, `/fiona` |
 | `fauna` | animal vigor, saturation, breeding, spawning |
 | `flora` | crop growth, drought, harvest |
@@ -40,6 +40,8 @@ Fiona is a set of Paper plugins that share one library. Gameplay logic lives in 
 ## Seasons
 
 `SeasonService` lives in `api` with a no-op implementation. `ServerClock` is persisted in `clock.yml` by core and read through `FionaServices.clock()`; decay and fauna no longer keep local counters. The future `seasons` plugin registers a real service; no module depends on it directly.
+
+`FloraService` and `SproutService` are optional read-only signals. Flora publishes mature crop coverage and sprout publishes log/leaf coverage; fauna caches both per chunk and day and applies the formulas from ADR 0005. Missing plugins mean 0, not a hard dependency.
 
 ---
 

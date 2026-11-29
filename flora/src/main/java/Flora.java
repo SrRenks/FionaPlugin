@@ -1,4 +1,5 @@
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.data.Ageable;
 import org.bukkit.block.data.type.Farmland;
@@ -19,7 +20,7 @@ import java.util.Random;
  * Flora: growth filter by aptitude, harvest multiplier and
  * 8x8 cell fatigue. Everything event-driven, no per-tick sweep.
  */
-public final class Flora implements Listener {
+public final class Flora implements Listener, FloraService {
     private static final double[][] BIOME = {
         // plains, forest, jungle, desert, taiga, swamp, savanna, snowy
         {1.0, 0.9, 0.8, 0.2, 0.4, 0.7, 0.7, 0.3},
@@ -46,6 +47,30 @@ public final class Flora implements Listener {
     }
 
     public boolean enabled() { return enabled; }
+
+    @Override
+    public double foodAvailability(World world, int x, int y, int z, double radius) {
+        if (world == null) return 0.0;
+        int r = Math.max(1, Math.min(8, (int) Math.round(radius)));
+        if (!chunksLoaded(world, x, y, z, r)) return 0.0;
+        int mature = 0;
+        for (int dx = -r; dx <= r; dx++)
+            for (int dy = -r; dy <= r; dy++)
+                for (int dz = -r; dz <= r; dz++) {
+                    Block block = world.getBlockAt(x + dx, y + dy, z + dz);
+                    if (block.getBlockData() instanceof Ageable age && age.getAge() >= age.getMaximumAge()) mature++;
+                }
+        return Math.min(1.0, mature / 16.0);
+    }
+
+    private static boolean chunksLoaded(World world, int x, int y, int z, int r) {
+        int minCX = (x - r) >> 4, maxCX = (x + r) >> 4;
+        int minCZ = (z - r) >> 4, maxCZ = (z + r) >> 4;
+        for (int cx = minCX; cx <= maxCX; cx++)
+            for (int cz = minCZ; cz <= maxCZ; cz++)
+                if (!world.isChunkLoaded(cx, cz)) return false;
+        return true;
+    }
 
     public void register() {
         if (!enabled) return;

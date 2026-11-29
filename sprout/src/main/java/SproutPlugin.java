@@ -1,6 +1,7 @@
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Objects;
@@ -18,6 +19,7 @@ public final class SproutPlugin extends JavaPlugin implements CommandExecutor {
         }
         sprout = new SproutModule(this, service);
         sprout.enable();
+        getServer().getServicesManager().register(SproutService.class, sprout, this, ServicePriority.Normal);
         Objects.requireNonNull(getCommand("sprout")).setExecutor(this);
     }
 

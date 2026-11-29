@@ -88,6 +88,10 @@ final class FaunaCommands {
                     if (!FaunaTypes.isManaged(e.getType())) continue;
                     FaunaAnimal an = animals.get(e.getUniqueId());
                     if (an == null) continue;
+                    an.world = w.getName();
+                    an.bx = e.getLocation().getBlockX();
+                    an.by = e.getLocation().getBlockY();
+                    an.bz = e.getLocation().getBlockZ();
                     long days = Math.min(settings.maxCatchDays, day - an.lastDay);
                     an.hasWater = vitality.checkWater(e);
                     if (an.pen == null) an.pen = vitality.nearestPen(e);
@@ -128,6 +132,10 @@ final class FaunaCommands {
                 for (World w : Bukkit.getWorlds()) for (LivingEntity e : w.getLivingEntities()) {
                     if (!FaunaTypes.isManaged(e.getType())) continue;
                     FaunaAnimal an = animals.computeIfAbsent(e.getUniqueId(), key -> vitality.newAnimal());
+                    an.world = w.getName();
+                    an.bx = e.getLocation().getBlockX();
+                    an.by = e.getLocation().getBlockY();
+                    an.bz = e.getLocation().getBlockZ();
                     if (an.pen == null) an.pen = vitality.nearestPen(e);
                     if (an.pen != null) e.setPersistent(true);
                     an.region = FaunaPositions.regionKey(e.getLocation());
@@ -211,7 +219,7 @@ final class FaunaCommands {
                     if (penLoc == null || penLoc.getBlock().getType() != Material.COMPOSTER) continue;
                     if (penLoc.getBlock().getBlockData() instanceof Levelled lev) stock += lev.getLevel();
                 }
-                s.sendMessage("lenha fillOk=" + counters.fillOk + " fillFail=" + counters.fillFail + " meals=" + counters.meals + " skip=" + counters.eatSkip + " semEstoque=" + counters.eatNoStock);
+                s.sendMessage("lenha fillOk=" + counters.fillOk + " fillFail=" + counters.fillFail + " meals=" + counters.meals + " graze=" + counters.grazes + " skip=" + counters.eatSkip + " semEstoque=" + counters.eatNoStock);
                 s.sendMessage("animals=" + n + " avgVigor=" + (n == 0 ? 0 : fat / n)
                         + " pens=" + pens.size() + " levels=" + stock + " day=" + nowDay());
             }

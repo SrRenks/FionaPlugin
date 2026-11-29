@@ -34,6 +34,7 @@ final class FaunaVitality {
     private final World world;
     private final Consumer<String> log;
     private final Runnable save;
+    private final FaunaForage forage;
 
     FaunaVitality(Wiring wiring) {
         this.core = wiring.core();
@@ -45,6 +46,7 @@ final class FaunaVitality {
         this.world = wiring.world();
         this.log = wiring.log();
         this.save = wiring.save();
+        this.forage = new FaunaForage(clock);
     }
 
     FaunaAnimal newAnimal() {
@@ -75,6 +77,10 @@ final class FaunaVitality {
                     mob.getPathfinder().moveTo(penLoc, 1.2);
             }
             if (a.pen != null) e.setPersistent(true);
+            a.world = w.getName();
+            a.bx = e.getLocation().getBlockX();
+            a.by = e.getLocation().getBlockY();
+            a.bz = e.getLocation().getBlockZ();
             a.region = FaunaPositions.regionKey(e.getLocation());
             a.px = e.getLocation().getX(); a.pz = e.getLocation().getZ();
             a.vApt = core.loaded("fauna")
@@ -101,13 +107,21 @@ final class FaunaVitality {
     }
 
     void advanceDay(FaunaAnimal a) {
+        double foliage = forage.foliage(a);
+        double food = forage.food(a);
         a.satiety = Math.max(0, a.satiety - 0.2);
         a.hydration = Math.max(0, a.hydration - 0.2);
         a.saturation = Math.max(0, a.saturation - 0.1);
         if (a.satiety < 0.5) {
             if (rng.nextDouble() >= a.appetite) { counters.eatSkip++; }
-            else if (!consumeMeal(a)) { counters.eatNoStock++; }
-            else {
+            else if (!consumeMeal(a)) {
+                if (FaunaForage.grazes(food, rng.nextDouble())) {
+                    a.satiety = 1.0;
+                    a.saturation = Math.min(1.0, a.saturation + 0.4);
+                    counters.grazes++;
+                    log.accept("{\"ev\":\"graze\",\"food\":" + String.format("%.2f", food) + "}");
+                } else counters.eatNoStock++;
+            } else {
                 a.satiety = 1.0;
                 a.saturation = Math.min(1.0, a.saturation + 0.4);
                 counters.meals++;
@@ -118,7 +132,8 @@ final class FaunaVitality {
         if (rng.nextDouble() < 0.06) { a.vigor = Math.max(0.2, a.vigor - 0.02); return; }
         if (a.satiety >= 0.25 && a.hydration >= 0.25) {
             double before = a.vigor;
-            a.vigor = Math.min(1.0, a.vigor + 0.2 * (0.75 + rng.nextDouble() * 0.5) * (0.7 + 0.3 * a.vApt));
+            a.vigor = Math.min(1.0, a.vigor + 0.2 * (0.75 + rng.nextDouble() * 0.5)
+                    * (0.7 + 0.3 * a.vApt) * FaunaForage.vigorMultiplier(foliage));
             if (before < 0.8 && a.vigor >= 0.8) a.vigorPing = true;
         } else a.vigor = Math.max(0.2, a.vigor - 0.04);
     }
@@ -191,6 +206,10 @@ final class FaunaVitality {
             if (le == null || !le.isValid()) continue;
             FaunaAnimal a = herd.animals.get(le.getUniqueId());
             if (a == null) continue;
+            a.world = le.getWorld().getName();
+            a.bx = le.getLocation().getBlockX();
+            a.by = le.getLocation().getBlockY();
+            a.bz = le.getLocation().getBlockZ();
             a.px = le.getLocation().getX(); a.pz = le.getLocation().getZ();
             long days = day - a.lastDay;
             if (days <= 0) continue;

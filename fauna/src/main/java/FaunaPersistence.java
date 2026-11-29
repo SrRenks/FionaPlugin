@@ -37,6 +37,7 @@ final class FaunaPersistence {
             a.hasWater = y.getBoolean(id + ".hasWater", false);
             a.pen = y.getString(id + ".pen", null);
             a.region = y.getLong(id + ".region", Long.MIN_VALUE);
+            a.world = y.getString(id + ".world", null);
             herd.animals.put(UUID.fromString(id), a);
         }
         herd.pens.addAll(y.getStringList("pens"));
@@ -55,6 +56,7 @@ final class FaunaPersistence {
             y.set(b + ".hasWater", a.hasWater);
             y.set(b + ".pen", a.pen);
             y.set(b + ".region", a.region);
+            y.set(b + ".world", a.world);
         }
         y.set("pens", new ArrayList<>(herd.pens));
         try { y.save(stateFile()); } catch (Exception ignored) {}

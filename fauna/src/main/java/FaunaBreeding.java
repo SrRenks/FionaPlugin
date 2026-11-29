@@ -29,6 +29,7 @@ final class FaunaBreeding implements Listener {
     private final Random rng;
     private final Consumer<String> log;
     private final FaunaLimits limits;
+    private final FaunaForage forage;
 
     FaunaBreeding(Wiring wiring) {
         this.core = wiring.core();
@@ -39,6 +40,7 @@ final class FaunaBreeding implements Listener {
         this.rng = wiring.rng();
         this.log = wiring.log();
         this.limits = new FaunaLimits(settings.maxPerPairPerDay, settings.maxPerChunkPerDay);
+        this.forage = new FaunaForage(clock);
     }
 
     void penBreedingSince() {
@@ -83,6 +85,8 @@ final class FaunaBreeding implements Listener {
                     String bestVariant = FaunaVariants.nativeVariant(penLoc);
                     vApt = core.aptitude("fauna", penBiome, "minecraft:pig", bestVariant);
                 }
+                vApt *= FaunaForage.breedingMultiplier(forage.foodAt(penLoc.getWorld(),
+                        penLoc.getBlockX(), penLoc.getBlockY(), penLoc.getBlockZ()));
                 if (rng.nextDouble() >= pairs * settings.penBreedChance * vApt) continue;
                 fat.sort((x, y) -> Double.compare(herd.animals.get(y).vigor, herd.animals.get(x).vigor));
                 UUID id1 = fat.get(0), id2 = fat.get(1);
@@ -95,6 +99,10 @@ final class FaunaBreeding implements Listener {
                 p2.vigor = Math.max(0.2, p2.vigor - 0.3);
                 Entity baby = penLoc.getWorld().spawnEntity(penLoc.clone().add(rng.nextDouble() * 2 - 1, 1, rng.nextDouble() * 2 - 1), org.bukkit.entity.EntityType.PIG);
                 FaunaAnimal na = vitality.newAnimal();
+                na.world = baby.getWorld().getName();
+                na.bx = baby.getLocation().getBlockX();
+                na.by = baby.getLocation().getBlockY();
+                na.bz = baby.getLocation().getBlockZ();
                 herd.animals.put(baby.getUniqueId(), na);
                 na.pen = pen;
                 na.region = FaunaPositions.regionKey(baby.getLocation());
@@ -108,10 +116,19 @@ final class FaunaBreeding implements Listener {
         if (!settings.requiresFat || !FaunaTypes.isManaged(e.getEntityType())) return;
         FaunaAnimal a = herd.animals.computeIfAbsent(e.getMother().getUniqueId(), key -> vitality.newAnimal());
         FaunaAnimal b = herd.animals.computeIfAbsent(e.getFather().getUniqueId(), key -> vitality.newAnimal());
+        a.world = e.getMother().getWorld().getName();
+        a.bx = e.getMother().getLocation().getBlockX();
+        a.by = e.getMother().getLocation().getBlockY();
+        a.bz = e.getMother().getLocation().getBlockZ();
+        b.world = e.getFather().getWorld().getName();
+        b.bx = e.getFather().getLocation().getBlockX();
+        b.by = e.getFather().getLocation().getBlockY();
+        b.bz = e.getFather().getLocation().getBlockZ();
         double apt = core.loaded("fauna")
                 ? core.aptitude("fauna", e.getEntity().getLocation().getWorld().getBiome(e.getEntity().getLocation()),
                     "minecraft:" + e.getEntityType().getKey().getKey(), FaunaVariants.variantOf((LivingEntity) e.getMother()))
                 : 1.0;
+        apt *= FaunaForage.breedingMultiplier(forage.food(a));
         if (Math.min(a.vigor, b.vigor) < settings.minFat) {
             e.setCancelled(true);
             if (e.getBreeder() instanceof Player p) p.sendActionBar(Component.text("Too thin to breed."));
@@ -145,6 +162,10 @@ final class FaunaBreeding implements Listener {
         a.vigor = Math.max(0.2, a.vigor - settings.costFat);
         b.vigor = Math.max(0.2, b.vigor - settings.costFat);
         FaunaAnimal baby = vitality.newAnimal();
+        baby.world = e.getEntity().getWorld().getName();
+        baby.bx = e.getEntity().getLocation().getBlockX();
+        baby.by = e.getEntity().getLocation().getBlockY();
+        baby.bz = e.getEntity().getLocation().getBlockZ();
         baby.variant = FaunaVariants.nativeVariant(e.getEntity().getLocation());
         herd.animals.put(e.getEntity().getUniqueId(), baby);
         for (Entity parent : new Entity[]{e.getMother(), e.getFather()})

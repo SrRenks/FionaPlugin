@@ -1,4 +1,5 @@
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
@@ -16,7 +17,7 @@ import java.util.Set;
  * roll whose chance rises with the biome aptitude from BiomeCore. The module
  * works only on StructureGrowEvent, no per-tick sweep.
  */
-public final class SproutModule implements EcoModule, Listener {
+public final class SproutModule implements EcoModule, Listener, SproutService {
     private static final Set<Material> SAPLINGS = EnumSet.of(
             Material.OAK_SAPLING,
             Material.BIRCH_SAPLING,
@@ -118,6 +119,30 @@ public final class SproutModule implements EcoModule, Listener {
             }
         }
         return false;
+    }
+
+    @Override
+    public double foliage(World world, int x, int y, int z, double radius) {
+        if (world == null) return 0.0;
+        int r = Math.max(1, Math.min(8, (int) Math.round(radius)));
+        if (!chunksLoaded(world, x, z, r)) return 0.0;
+        int canopy = 0;
+        for (int dx = -r; dx <= r; dx++)
+            for (int dy = -r; dy <= r; dy++)
+                for (int dz = -r; dz <= r; dz++) {
+                    String name = world.getBlockAt(x + dx, y + dy, z + dz).getType().name();
+                    if (name.endsWith("_LOG") || name.endsWith("_LEAVES")) canopy++;
+                }
+        return Math.min(1.0, canopy / 64.0);
+    }
+
+    private static boolean chunksLoaded(World world, int x, int z, int r) {
+        int minCX = (x - r) >> 4, maxCX = (x + r) >> 4;
+        int minCZ = (z - r) >> 4, maxCZ = (z + r) >> 4;
+        for (int cx = minCX; cx <= maxCX; cx++)
+            for (int cz = minCZ; cz <= maxCZ; cz++)
+                if (!world.isChunkLoaded(cx, cz)) return false;
+        return true;
     }
 
     public String stats() {

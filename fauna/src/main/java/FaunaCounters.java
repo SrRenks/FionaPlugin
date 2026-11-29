@@ -5,4 +5,5 @@ final class FaunaCounters {
     long eatSkip;
     long eatNoStock;
     long meals;
+    long grazes;
 }
