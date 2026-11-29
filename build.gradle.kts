@@ -2,6 +2,11 @@ plugins {
     java
 }
 
+val paperApi = providers.gradleProperty("paperApi")
+    .orElse("26.1.2.build.74-stable")
+    .get()
+extra["paperApi"] = paperApi
+
 allprojects {
     group = "com.fiona"
     version = "0.1.0"
@@ -25,7 +30,7 @@ subprojects {
     }
 
     dependencies {
-        add("testImplementation", "io.papermc.paper:paper-api:26.3.build.263-stable")
+        add("testImplementation", "io.papermc.paper:paper-api:$paperApi")
         if (name != "api") add("testImplementation", project(":api"))
     }
 

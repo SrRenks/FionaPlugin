@@ -7,6 +7,10 @@ on:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        paperApi: ['26.1.2.build.74-stable', '26.3.build.263-stable']
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,7 +19,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew build --no-daemon
+      - run: ./gradlew build --no-daemon -PpaperApi=${{ matrix.paperApi }}
       - name: Check module packaging
         run: |
           set -eu
@@ -27,3 +31,30 @@ jobs:
               exit 1
             fi
           done
+
+  runtime-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - paperVersion: '26.1.2'
+            paperApi: '26.1.2.build.74-stable'
+          - paperVersion: '26.3'
+            paperApi: '26.3.build.263-stable'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew build --no-daemon -PpaperApi=${{ matrix.paperApi }}
+      - name: Prepare plugin jars
+        run: |
+          mkdir -p build/ci-plugins
+          for module in core fauna flora sprout decay; do
+            cp "$module"/build/libs/"$module"-*.jar build/ci-plugins/
+          done
+      - name: Paper runtime smoke
+        run: PAPER_VERSION=${{ matrix.paperVersion }} PLUGIN_DIR=build/ci-plugins SERVER_DIR=build/ci-smoke-${{ matrix.paperVersion }} ./tools/ci/paper-smoke.sh

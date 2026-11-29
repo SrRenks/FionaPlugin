@@ -29,7 +29,7 @@ function start(name) {
         try {
           await bot.equip(wheat, 'hand')
           await bot.lookAt(p.position.offset(0, 0.8, 0))
-          await bot.activateEntity(p)
+          await bot.activateEntityAt(p, p.position.offset(0, 0.8, 0))
           log(name, 'FED', p.id)
         } catch (e) { log(name, 'FED_ERR', e.message) }
         await sleep(1200)
