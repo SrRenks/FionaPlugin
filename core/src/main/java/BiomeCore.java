@@ -30,6 +30,12 @@ public final class BiomeCore implements BiomeService {
     private float[] table;   // (biome * species + speciesId) * 3 + variant
     private boolean loaded;
     private String current;
+    private java.util.function.Consumer<String> warning = message -> { };
+
+    /** Sets the sink used for one warning per invalid config file. */
+    public void setWarningSink(java.util.function.Consumer<String> warning) {
+        this.warning = warning;
+    }
 
     private static final class Domain {
         final Map<String, Integer> speciesId = new LinkedHashMap<>();
@@ -100,6 +106,11 @@ public final class BiomeCore implements BiomeService {
         if (!yml.isFile()) return false;
         try {
             byte[] raw = Files.readAllBytes(yml.toPath());
+            BiomeConfigValidator.Result check = BiomeConfigValidator.validate(raw, rootKey, false);
+            if (!check.ok()) {
+                warning.accept(yml.getName() + ": " + check.message());
+                return false;
+            }
             String hash = sha256(raw);
             if (cache.isFile() && readCache(cache, hash)) { loaded = true; registerDomain(); return true; }
             Map<String, Object> root = new Yaml().load(new ByteArrayInputStream(raw));
@@ -167,7 +178,13 @@ public final class BiomeCore implements BiomeService {
     public boolean loadDecay(File yml) {
         if (!yml.isFile()) return false;
         try {
-            Map<String, Object> root = new Yaml().load(new FileInputStream(yml));
+            byte[] raw = Files.readAllBytes(yml.toPath());
+            BiomeConfigValidator.Result check = BiomeConfigValidator.validate(raw, "decay", true);
+            if (!check.ok()) {
+                warning.accept(yml.getName() + ": " + check.message());
+                return false;
+            }
+            Map<String, Object> root = new Yaml().load(new ByteArrayInputStream(raw));
             Map<String, Object> decay = (Map<String, Object>) root.get("decay");
             if (decay == null) return false;
             Object schema = decay.get("schema");
