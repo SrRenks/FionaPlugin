@@ -12,6 +12,7 @@ public final class FionaCorePlugin extends JavaPlugin implements org.bukkit.comm
 
     @Override
     public void onEnable() {
+        core.setWarningSink(getLogger()::warning);
         File dir = getDataFolder();
         dir.mkdirs();
         for (String name : new String[]{"fauna.yml", "flora.yml", "sprout.yml", "decay.yml"}) {
@@ -65,7 +66,8 @@ public final class FionaCorePlugin extends JavaPlugin implements org.bukkit.comm
                 + " sprout=" + core.loaded("sprout") + " decay-load=" + core.hasDecay()
                 + " biomes=" + core.biomeCount() + " species=" + core.speciesCount()
                 + " plugins=" + getServer().getPluginManager().getPlugins().length
-                + " clock=" + clock.ticks() + "t season=" + Season.NONE);
+                + " clock=" + clock.ticks() + "t season="
+                + FionaServices.seasons().season(getServer().getWorlds().get(0)));
         return true;
     }
 }

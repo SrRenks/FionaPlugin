@@ -21,11 +21,26 @@ Runtime services and shared configuration. Clock, seasons stub and command base 
 4. Keep `/fiona status` reporting clock, season and loaded biome tables.
 5. Add a startup test that loads the defaults with `CoreClock` and `BiomeCore`.
 
+## Status
+
+- Done: the four default configs ship in the jar and are written on first boot.
+- Done: `BiomeConfigValidator` checks YAML, root, schema, species and override types; `BiomeCore` logs one warning per invalid file.
+- Done: `CoreDefaultsTest` validates the four resources and rejects malformed/future-schema inputs.
+- Done: `/fiona status` reads the registered `SeasonService` instead of hardcoding `NONE`.
+- Done: the permission catalog in `getting-started.md` covers the open feature commands and `fiona.decay.admin`.
+
+## Validation
+
+- Fresh server: `plugins/FionaCore/` received `fauna.yml`, `flora.yml`, `sprout.yml`, `decay.yml`; `/fiona status` printed `fauna=true flora=true sprout=true decay-load=true ... season=NONE`.
+- Malformed `fauna.yml`: one warning (`fauna.yml: YAML inválido: ...`), `fauna=false` and the other three tables still loaded.
+- `./gradlew :core:build` green; `CoreDefaultsTest` 7 PASS.
+
 ## Acceptance
 
 - Fresh `plugins/FionaCore/` receives the four yml files on first boot.
+- A malformed file produces one clear warning and does not stop the other tables.
 - `./gradlew build` green.
-- `/fiona status` shows clock and season.
+- `/fiona status` shows clock and season from the registered service.
 
 ---
 
