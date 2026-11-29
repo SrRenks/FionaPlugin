@@ -46,6 +46,16 @@ Animal vigor, breeding, spawning and integration with the other modules.
 
 The caps count only births that reach the spawn call, apply to both `EntityBreedEvent` and the pen roll, and reset when the day changes. A blocked attempt logs `breed_blocked` with `reason=pair-cap` or `chunk-cap`.
 
+## Hand feeding
+
+Food is species-specific: pigs eat carrot/potato/beetroot; cows and sheep eat wheat;
+chickens eat seeds; rabbits eat carrot/golden carrot/dandelion; horses eat golden
+apple/golden carrot/apple/wheat/sugar/hay; hoglins eat crimson fungus. The plugin
+records satiety but lets vanilla consume the item and set love.
+
+Animals target a free standable block beside a composter and eat within 1.5 blocks;
+they no longer need to climb on top.
+
 ## Foraging
 
 - `foodAvailability` = mature `Ageable` crops within 4 blocks / 16, clamped to 0..1.

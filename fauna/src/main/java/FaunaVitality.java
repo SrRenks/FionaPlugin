@@ -71,8 +71,8 @@ final class FaunaVitality {
             }
             if (a.pen != null && a.satiety < 0.5 && e instanceof Mob mob) {
                 Location penLoc = FaunaPositions.str2loc(a.pen);
-                if (penLoc != null && penLoc.distanceSquared(e.getLocation()) > 9)
-                    mob.getPathfinder().moveTo(penLoc, 1.2);
+                if (penLoc != null && penLoc.distanceSquared(e.getLocation()) > 4.0)
+                    mob.getPathfinder().moveTo(feedingSpot(penLoc), 1.2);
             }
             if (a.pen != null) e.setPersistent(true);
             a.world = w.getName();
@@ -142,6 +142,7 @@ final class FaunaVitality {
         if (penLoc == null) return false;
         Block b = penLoc.getBlock();
         if (b.getType() != Material.COMPOSTER) { herd.pens.remove(a.pen); a.pen = null; return false; }
+        if (!nearPen(a, penLoc)) return false;
         if (!(b.getBlockData() instanceof Levelled c) || c.getLevel() <= 0) return false;
         c.setLevel(c.getLevel() - 1);
         b.setBlockData(c, false);
@@ -150,6 +151,23 @@ final class FaunaVitality {
         b.getWorld().playSound(b.getLocation(), org.bukkit.Sound.ENTITY_GENERIC_EAT, 0.7f, 1.1f);
         log.accept("{\"ev\":\"meal\",\"level\":" + c.getLevel() + "}");
         return true;
+    }
+
+    /** A standable free block beside the composter, not the composter itself. */
+    private static Location feedingSpot(Location pen) {
+        Block base = pen.getBlock();
+        for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.WEST, BlockFace.EAST}) {
+            Block side = base.getRelative(face);
+            if (side.getType().isAir() && side.getRelative(BlockFace.DOWN).getType().isSolid()) {
+                return side.getLocation().add(0.5, 0, 0.5);
+            }
+        }
+        return pen.clone().add(0.5, 0, 1.5);
+    }
+
+    private static boolean nearPen(FaunaAnimal a, Location pen) {
+        if (a.world == null) return true;
+        return FaunaFeeding.near(a.bx, a.by, a.bz, pen.getBlockX(), pen.getBlockY(), pen.getBlockZ());
     }
 
     String nearestPen(LivingEntity e) {
