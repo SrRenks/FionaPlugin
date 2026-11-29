@@ -104,6 +104,12 @@ public final class BiomeCore implements BiomeService {
 
     private boolean load0(File yml, File cache, String rootKey, boolean withVariants) {
         if (!yml.isFile()) return false;
+        biomes.clear();
+        biomeId.clear();
+        species.clear();
+        speciesId.clear();
+        table = null;
+        loaded = false;
         try {
             byte[] raw = Files.readAllBytes(yml.toPath());
             BiomeConfigValidator.Result check = BiomeConfigValidator.validate(raw, rootKey, false);
@@ -244,15 +250,13 @@ public final class BiomeCore implements BiomeService {
 
     private boolean readCache(File cache, String hash) {
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(new FileInputStream(cache)))) {
-            float[] table = CacheCodec.read(in, SCHEMA, hash);
-            if (table == null) return false;
-            this.table = table;
-            int nb = in.readInt();
-            int ns = in.readInt();
+            CacheCodec.ReadResult result = CacheCodec.readResult(in, SCHEMA, hash);
+            if (result == null) return false;
             Registry<Biome> reg = Bukkit.getRegistry(Biome.class);
+            if (result.biomes() != reg.size()) return false;
+            this.table = result.table();
             for (Biome b : reg) { biomes.add(b); biomeId.put(b.getKey().getKey(), biomes.size() - 1); }
-            int keys = in.readInt();
-            for (int i = 0; i < keys; i++) { String key = in.readUTF(); species.add(key); speciesId.put(key, species.size() - 1); }
+            for (String key : result.species()) { species.add(key); speciesId.put(key, species.size() - 1); }
             return true;
         } catch (Exception ex) {
             return false;

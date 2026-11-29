@@ -27,6 +27,7 @@ Runtime services and shared configuration. Clock, seasons stub and command base 
 - Done: `BiomeConfigValidator` checks YAML, root, schema, species and override types; `BiomeCore` logs one warning per invalid file.
 - Done: `CoreDefaultsTest` validates the four resources and rejects malformed/future-schema inputs.
 - Done: `/fiona status` reads the registered `SeasonService` instead of hardcoding `NONE`.
+- Done: `BiomeCore` clears domain state before each load and the binary cache restores species keys; restart keeps `biomes=67 species=22` stable.
 - Done: the permission catalog in `getting-started.md` covers the open feature commands and `fiona.decay.admin`.
 - Done: the unused `FionaCommand` was removed; `ApiContractTest` covers the no-op season and the four real seasons.
 
